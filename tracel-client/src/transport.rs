@@ -351,6 +351,9 @@ impl ResponseExt for reqwest::blocking::Response {
                         });
                     Err(match body.code {
                         ApiErrorCode::CredentialNotAllowed => ClientError::CredentialNotAllowed,
+                        ApiErrorCode::ApiKeyOutsideItsNamespace => {
+                            ClientError::ApiKeyOutsideItsNamespace(body.message)
+                        }
                         _ => ClientError::ApiError { status, body },
                     })
                 }
