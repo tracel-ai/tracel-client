@@ -30,6 +30,7 @@ pub enum ApiErrorCode {
     JobLog,
     Unauthenticated,
     CredentialNotAllowed,
+    ApiKeyOutsideItsNamespace,
     // ...
     #[serde(other)]
     Unknown,
@@ -82,6 +83,8 @@ pub enum ClientError {
     Unauthenticated,
     #[error("This credential cannot be used for this request")]
     CredentialNotAllowed,
+    #[error("{0}")]
+    ApiKeyOutsideItsNamespace(String),
     #[error("The app session has ended or was signed out; sign in again")]
     AppSessionEnded,
     #[error("{0}")]
