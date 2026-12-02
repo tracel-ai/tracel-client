@@ -1,7 +1,6 @@
 #[cfg(not(any(feature = "console", feature = "station")))]
 compile_error!("tracel-client requires at least one of the `console` or `station` features");
 
-mod crypto;
 pub mod error;
 pub mod websocket;
 

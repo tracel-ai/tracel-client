@@ -112,6 +112,10 @@ impl<'a> ExperimentClient<'a> {
         url.to_string()
     }
 
+    /// # Guarantees
+    ///
+    /// - Unless the process already has a default rustls `CryptoProvider`, installs
+    ///   `ring` as that default.
     pub fn create_run_websocket(
         &self,
         experiment_num: i32,

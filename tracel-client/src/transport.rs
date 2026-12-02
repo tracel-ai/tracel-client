@@ -1,3 +1,4 @@
+use std::sync::Arc;
 use std::time::Duration;
 
 use reqwest::Url;
@@ -5,7 +6,6 @@ use reqwest::header::{AUTHORIZATION, HeaderValue};
 
 #[cfg(feature = "console")]
 use crate::console::{AccessToken, AppSession};
-use crate::crypto::ensure_crypto_provider;
 use crate::error::{ApiErrorBody, ApiErrorCode, ClientError};
 
 const API_CALL_TIMEOUT: Duration = Duration::from_secs(120);
@@ -95,9 +95,10 @@ pub struct ApiTransport {
 #[allow(unused)]
 impl ApiTransport {
     pub fn new(base_url: Url) -> Self {
-        ensure_crypto_provider();
+        let tls = tls_config().expect("failed to build the TLS config of the HTTP client");
         let http_client = reqwest::blocking::Client::builder()
             .timeout(API_CALL_TIMEOUT)
+            .tls_backend_preconfigured(tls)
             .build()
             .expect("failed to build HTTP client");
         Self {
@@ -358,20 +359,37 @@ impl ResponseExt for reqwest::blocking::Response {
     }
 }
 
+/// The TLS config reqwest builds by default, on the `ring` provider of this
+/// client's own rather than on the process default: TLS 1.2 and 1.3,
+/// certificates checked by the platform verifier, ALPN offering HTTP/2 then
+/// HTTP/1.1.
+fn tls_config() -> Result<rustls::ClientConfig, rustls::Error> {
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let verifier = rustls_platform_verifier::Verifier::new(provider.clone())?;
+    let mut config = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()?
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(verifier))
+        .with_no_client_auth();
+    config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
+    Ok(config)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn new_builds_a_tls_client_on_the_ring_provider() {
-        ApiTransport::new(Url::parse("https://example.com").unwrap());
+    fn tls_config_runs_on_ring_and_offers_http2() {
+        let config = tls_config().unwrap();
 
-        let provider = rustls::crypto::CryptoProvider::get_default().unwrap();
-        assert!(
-            provider
-                .cipher_suites
-                .iter()
-                .all(|suite| rustls::crypto::ring::DEFAULT_CIPHER_SUITES.contains(suite))
+        assert_eq!(
+            config.crypto_provider().cipher_suites,
+            rustls::crypto::ring::default_provider().cipher_suites
+        );
+        assert_eq!(
+            config.alpn_protocols,
+            [b"h2".to_vec(), b"http/1.1".to_vec()]
         );
     }
 }

@@ -1926,6 +1926,7 @@ dependencies = [
  "directories",
  "reqwest",
  "rustls",
+ "rustls-platform-verifier",
  "serde",
  "serde_json",
  "serde_with",
