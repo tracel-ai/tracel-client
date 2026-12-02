@@ -1,4 +1,4 @@
-use std::{sync::Once, thread, time::Duration};
+use std::{thread, time::Duration};
 
 use reqwest::header::AUTHORIZATION;
 use serde::{Serialize, de::DeserializeOwned};
@@ -14,6 +14,7 @@ mod protocol;
 
 pub use protocol::*;
 
+use crate::crypto::ensure_crypto_provider;
 use crate::transport::{Auth, Presented};
 
 #[derive(Error, Debug)]
@@ -34,22 +35,6 @@ pub enum WebSocketError {
 }
 
 const DEFAULT_RECONNECT_DELAY: Duration = Duration::from_millis(1000);
-
-static INSTALL_CRYPTO_PROVIDER: Once = Once::new();
-
-/// Ensures a process-level rustls [`CryptoProvider`] is installed.
-///
-/// Multiple rustls crypto backends (`ring` and `aws-lc-rs`) can end up compiled
-/// in through feature unification with other crates in the dependency graph.
-/// When more than one is present, rustls cannot pick a default automatically and
-/// tungstenite's `ClientConfig::builder()` panics. Installing the `ring` provider
-/// explicitly removes that ambiguity. The `Once` makes this idempotent, and any
-/// error means another provider is already installed, which is fine.
-fn ensure_crypto_provider() {
-    INSTALL_CRYPTO_PROVIDER.call_once(|| {
-        let _ = rustls::crypto::ring::default_provider().install_default();
-    });
-}
 
 type Socket = WebSocket<MaybeTlsStream<std::net::TcpStream>>;
 struct ConnectedSocket {

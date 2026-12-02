@@ -5,6 +5,7 @@ use reqwest::header::{AUTHORIZATION, HeaderValue};
 
 #[cfg(feature = "console")]
 use crate::console::{AccessToken, AppSession};
+use crate::crypto::ensure_crypto_provider;
 use crate::error::{ApiErrorBody, ApiErrorCode, ClientError};
 
 const API_CALL_TIMEOUT: Duration = Duration::from_secs(120);
@@ -94,6 +95,7 @@ pub struct ApiTransport {
 #[allow(unused)]
 impl ApiTransport {
     pub fn new(base_url: Url) -> Self {
+        ensure_crypto_provider();
         let http_client = reqwest::blocking::Client::builder()
             .timeout(API_CALL_TIMEOUT)
             .build()
@@ -353,5 +355,23 @@ impl ResponseExt for reqwest::blocking::Response {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn new_builds_a_tls_client_on_the_ring_provider() {
+        ApiTransport::new(Url::parse("https://example.com").unwrap());
+
+        let provider = rustls::crypto::CryptoProvider::get_default().unwrap();
+        assert!(
+            provider
+                .cipher_suites
+                .iter()
+                .all(|suite| rustls::crypto::ring::DEFAULT_CIPHER_SUITES.contains(suite))
+        );
     }
 }
