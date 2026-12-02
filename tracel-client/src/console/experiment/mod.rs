@@ -171,6 +171,10 @@ impl Client {
         Ok(experiment_response)
     }
 
+    /// # Guarantees
+    ///
+    /// - Unless the process already has a default rustls `CryptoProvider`, installs
+    ///   `ring` as that default.
     pub fn create_experiment_run_websocket(
         &self,
         owner_name: &str,
