@@ -27,7 +27,7 @@ reqwest = { version = "0.13.4", default-features = false, features = [
     "system-proxy",
 ] }
 serde = { version = "1.0.228", features = ["derive"] }
-serde_json = { version = "1.0.150" }
+serde_json = { version = "1.0.157" }
 serde_with = { version = "3.21.0", features = ["base64", "macros"] }
 uuid = { version = "1.23.4" }
 thiserror = { version = "2.0.18" }
