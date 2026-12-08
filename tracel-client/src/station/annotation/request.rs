@@ -26,7 +26,13 @@ pub struct AddAnnotationSetItemRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ValidateAnnotationSetItemRequest {
+pub struct ValidateAnnotationSetItemsRequest {
+    pub items: Vec<AnnotationSetItemValidationRequest>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AnnotationSetItemValidationRequest {
+    pub item_id: String,
     pub validated_annotation: Option<serde_json::Value>,
 }
 
