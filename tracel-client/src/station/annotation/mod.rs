@@ -3,15 +3,16 @@ pub mod response;
 
 pub use request::{
     AddAnnotationSetItemRequest, AddAnnotationSetItemsRequest,
-    AnnotationSetItemValidationFilterRequest, AnnotationSetItemsFilterRequest,
-    CleanupIntervalRequest, CleanupIntervalUnitRequest, CleanupPolicyRequest,
-    CreateAnnotationSetRequest, PromoteAnnotationSetRequest, QueryAnnotationSetItemsRequest,
-    UpdateAnnotationSetCleanupPolicyRequest, ValidateAnnotationSetItemRequest,
+    AnnotationSetItemValidationFilterRequest, AnnotationSetItemValidationRequest,
+    AnnotationSetItemsFilterRequest, CleanupIntervalRequest, CleanupIntervalUnitRequest,
+    CleanupPolicyRequest, CreateAnnotationSetRequest, PromoteAnnotationSetRequest,
+    QueryAnnotationSetItemsRequest, UpdateAnnotationSetCleanupPolicyRequest,
+    ValidateAnnotationSetItemsRequest,
 };
 pub use response::{
     AnnotationSetItemListResponse, AnnotationSetItemResponse, AnnotationSetResponse,
     CleanupIntervalResponse, CleanupIntervalUnitResponse, CleanupPolicyResponse,
-    PromotedDatasetVersionResponse,
+    PromotedDatasetVersionResponse, ValidateAnnotationSetItemsResponse,
 };
 
 use uuid::Uuid;
@@ -98,14 +99,13 @@ impl<'a> AnnotationClient<'a> {
         self.transport.get_json(url)
     }
 
-    pub fn validate_item(
+    pub fn validate_items(
         &self,
         annotation_set_name: &str,
-        item_id: Uuid,
-        request: ValidateAnnotationSetItemRequest,
-    ) -> Result<AnnotationSetItemResponse, ClientError> {
+        request: ValidateAnnotationSetItemsRequest,
+    ) -> Result<ValidateAnnotationSetItemsResponse, ClientError> {
         self.transport.patch_json(
-            format!("annotation-sets/{annotation_set_name}/items/{item_id}"),
+            format!("annotation-sets/{annotation_set_name}/items"),
             Some(request),
         )
     }

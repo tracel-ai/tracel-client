@@ -48,6 +48,11 @@ pub struct AnnotationSetItemListResponse {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+pub struct ValidateAnnotationSetItemsResponse {
+    pub items: Vec<AnnotationSetItemResponse>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
 pub struct PromotedDatasetVersionResponse {
     pub id: String,
     pub version: i32,
