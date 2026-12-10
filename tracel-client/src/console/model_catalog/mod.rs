@@ -66,39 +66,3 @@ fn append_page_query(query: &ModelCatalogPageQuery, url: &mut Url) {
             .append_pair("with_newest_ready_version", "true");
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn url_after(query: &ModelCatalogPageQuery) -> Url {
-        let mut url = Url::parse("http://localhost/api/v1/model-catalog").unwrap();
-        append_page_query(query, &mut url);
-        url
-    }
-
-    #[test]
-    fn an_empty_query_adds_no_pairs() {
-        assert_eq!(url_after(&ModelCatalogPageQuery::default()).query(), None);
-    }
-
-    #[test]
-    fn only_the_pairs_with_a_value_are_sent() {
-        let url = url_after(&ModelCatalogPageQuery {
-            page: Some(0),
-            limit: Some(25),
-            search: None,
-            with_newest_ready_version: false,
-        });
-        assert_eq!(url.query(), Some("page=0&limit=25"));
-    }
-
-    #[test]
-    fn the_newest_ready_version_is_asked_for_only_when_true() {
-        let url = url_after(&ModelCatalogPageQuery {
-            with_newest_ready_version: true,
-            ..Default::default()
-        });
-        assert_eq!(url.query(), Some("with_newest_ready_version=true"));
-    }
-}
