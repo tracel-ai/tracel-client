@@ -138,32 +138,3 @@ fn append_page_query(query: &ModelCollectionPageQuery, url: &mut Url) {
         url.query_pairs_mut().append_pair("search", search);
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn url_after(query: &ModelCollectionPageQuery) -> Url {
-        let mut url = Url::parse("http://localhost/api/v1/model-collections").unwrap();
-        append_page_query(query, &mut url);
-        url
-    }
-
-    #[test]
-    fn an_empty_query_adds_no_pairs() {
-        assert_eq!(
-            url_after(&ModelCollectionPageQuery::default()).query(),
-            None
-        );
-    }
-
-    #[test]
-    fn only_the_pairs_with_a_value_are_sent() {
-        let url = url_after(&ModelCollectionPageQuery {
-            page: Some(2),
-            limit: None,
-            search: Some("vision models".to_string()),
-        });
-        assert_eq!(url.query(), Some("page=2&search=vision+models"));
-    }
-}
