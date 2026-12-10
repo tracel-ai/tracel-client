@@ -185,9 +185,7 @@ impl Client {
 
         let ws_endpoint = self.format_websocket_url(owner_name, project_name, exp_num);
 
-        ws_client
-            .connect(&ws_endpoint, self.transport.auth())
-            .map_err(|e| WebSocketError::ConnectionError(e.to_string()))?;
+        ws_client.connect(&ws_endpoint, self.transport.auth())?;
 
         Ok(ws_client)
     }

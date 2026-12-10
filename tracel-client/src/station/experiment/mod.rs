@@ -99,17 +99,9 @@ impl<'a> ExperimentClient<'a> {
     }
 
     pub fn websocket_url(&self, experiment_num: i32) -> String {
-        let mut url = self
-            .transport
-            .join(&format!("experiments/{experiment_num}/ws"));
-        url.set_scheme(if self.transport.base_url().scheme() == "https" {
-            "wss"
-        } else {
-            "ws"
-        })
-        .expect("Should be able to set ws scheme");
-
-        url.to_string()
+        self.transport
+            .join_websocket(&format!("experiments/{experiment_num}/ws"))
+            .to_string()
     }
 
     /// # Guarantees
