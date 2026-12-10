@@ -1,20 +1,21 @@
-use std::{sync::Once, thread, time::Duration};
+use std::{net::TcpStream, thread, time::Duration};
 
-use reqwest::header::AUTHORIZATION;
+use reqwest::Url;
+use reqwest::header::{AUTHORIZATION, USER_AGENT};
 use serde::{Serialize, de::DeserializeOwned};
 
 use thiserror::Error;
 
 use tungstenite::{
-    Bytes, Message, Utf8Bytes, WebSocket, client::IntoClientRequest, connect,
-    stream::MaybeTlsStream,
+    Bytes, Connector, HandshakeError, Message, Utf8Bytes, WebSocket, client::IntoClientRequest,
+    client_tls_with_config, stream::MaybeTlsStream,
 };
 
 mod protocol;
 
 pub use protocol::*;
 
-use crate::transport::{Auth, Presented};
+use crate::transport::{ApiTransport, Presented};
 
 #[derive(Error, Debug)]
 #[allow(clippy::enum_variant_names)]
@@ -35,27 +36,11 @@ pub enum WebSocketError {
 
 const DEFAULT_RECONNECT_DELAY: Duration = Duration::from_millis(1000);
 
-static INSTALL_CRYPTO_PROVIDER: Once = Once::new();
-
-/// Ensures a process-level rustls [`CryptoProvider`] is installed.
-///
-/// Multiple rustls crypto backends (`ring` and `aws-lc-rs`) can end up compiled
-/// in through feature unification with other crates in the dependency graph.
-/// When more than one is present, rustls cannot pick a default automatically and
-/// tungstenite's `ClientConfig::builder()` panics. Installing the `ring` provider
-/// explicitly removes that ambiguity. The `Once` makes this idempotent, and any
-/// error means another provider is already installed, which is fine.
-fn ensure_crypto_provider() {
-    INSTALL_CRYPTO_PROVIDER.call_once(|| {
-        let _ = rustls::crypto::ring::default_provider().install_default();
-    });
-}
-
-type Socket = WebSocket<MaybeTlsStream<std::net::TcpStream>>;
+type Socket = WebSocket<MaybeTlsStream<TcpStream>>;
 struct ConnectedSocket {
     socket: Socket,
-    url: String,
-    auth: Auth,
+    url: Url,
+    transport: ApiTransport,
     closed_on_purpose: bool,
 }
 
@@ -74,10 +59,12 @@ impl WebSocketClient {
         self.state.is_some()
     }
 
-    pub(crate) fn connect(&mut self, url: &str, auth: &Auth) -> Result<(), WebSocketError> {
-        ensure_crypto_provider();
-
-        let mut socket = open_socket(url, auth)?;
+    pub(crate) fn connect(
+        &mut self,
+        url: Url,
+        transport: &ApiTransport,
+    ) -> Result<(), WebSocketError> {
+        let mut socket = open_socket(&url, transport)?;
 
         match socket.get_mut() {
             MaybeTlsStream::Plain(stream) => stream.set_nonblocking(true),
@@ -88,26 +75,25 @@ impl WebSocketClient {
             WebSocketError::ConnectionError(format!("Failed to set non-blocking mode: {e}"))
         })?;
 
-        let url = url.to_string();
         self.state = Some(ConnectedSocket {
             socket,
             url,
-            auth: auth.clone(),
+            transport: transport.clone(),
             closed_on_purpose: false,
         });
         Ok(())
     }
 
     /// The dead socket stays in place until a new one replaces it, so a failed attempt
-    /// leaves the URL and credentials for the next one.
+    /// leaves the URL and transport for the next one.
     fn reconnect(&mut self) -> Result<(), WebSocketError> {
         let Some(previous) = self.state.as_ref() else {
             return Err(WebSocketError::CannotReconnect(
                 "The websocket was never opened so it cannot be reconnected".to_string(),
             ));
         };
-        let (url, auth) = (previous.url.clone(), previous.auth.clone());
-        self.connect(&url, &auth)
+        let (url, transport) = (previous.url.clone(), previous.transport.clone());
+        self.connect(url, &transport)
     }
 
     /// Sends a message over the WebSocket connection. This is a non-blocking call.
@@ -256,11 +242,12 @@ impl Drop for WebSocketClient {
 }
 
 /// A 401 renews an app session's access token once before the handshake fails.
-fn open_socket(url: &str, auth: &Auth) -> Result<Socket, WebSocketError> {
+fn open_socket(url: &Url, transport: &ApiTransport) -> Result<Socket, WebSocketError> {
+    let auth = transport.auth();
     let presented = auth
         .present()
         .map_err(|e| WebSocketError::ConnectionError(e.to_string()))?;
-    match handshake(url, &presented) {
+    match handshake(url, transport, &presented) {
         Err(tungstenite::Error::Http(response))
             if response.status() == tungstenite::http::StatusCode::UNAUTHORIZED =>
         {
@@ -268,7 +255,7 @@ fn open_socket(url: &str, auth: &Auth) -> Result<Socket, WebSocketError> {
                 .present_after_refusal(&presented)
                 .map_err(|e| WebSocketError::ConnectionError(e.to_string()))?
             {
-                Some(renewed) => handshake(url, &renewed),
+                Some(renewed) => handshake(url, transport, &renewed),
                 None => Err(tungstenite::Error::Http(response)),
             }
         }
@@ -277,10 +264,26 @@ fn open_socket(url: &str, auth: &Auth) -> Result<Socket, WebSocketError> {
     .map_err(|e| WebSocketError::ConnectionError(e.to_string()))
 }
 
-fn handshake(url: &str, presented: &Presented) -> Result<Socket, tungstenite::Error> {
-    let mut request = url.into_client_request()?;
+fn handshake(
+    url: &Url,
+    transport: &ApiTransport,
+    presented: &Presented,
+) -> Result<Socket, tungstenite::Error> {
+    let mut request = url.as_str().into_client_request()?;
+    let headers = request.headers_mut();
+    headers.insert(USER_AGENT, transport.user_agent().header().clone());
     if let Some(value) = presented.header() {
-        request.headers_mut().insert(AUTHORIZATION, value.clone());
+        headers.insert(AUTHORIZATION, value.clone());
     }
-    connect(request).map(|(socket, _)| socket)
+
+    let stream = TcpStream::connect(&*url.socket_addrs(|| None)?)?;
+    stream.set_nodelay(true)?;
+    let tls = Connector::Rustls(transport.tls().clone());
+    match client_tls_with_config(request, stream, None, Some(tls)) {
+        Ok((socket, _)) => Ok(socket),
+        Err(HandshakeError::Failure(error)) => Err(error),
+        Err(HandshakeError::Interrupted(_)) => {
+            unreachable!("The stream blocks until the handshake is over")
+        }
+    }
 }

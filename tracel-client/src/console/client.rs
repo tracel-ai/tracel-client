@@ -6,6 +6,7 @@ use crate::console::session::authenticate;
 use crate::console::user::response::UserResponseSchema;
 use crate::error::ClientError;
 use crate::transport::ApiTransport;
+use crate::user_agent::UserAgent;
 
 /// A client for making HTTP requests to the Tracel API.
 ///
@@ -45,16 +46,28 @@ impl Client {
     /// and with [`ClientError::AppSessionEnded`] if an app session can no
     /// longer be renewed.
     pub fn connect(env: Env, credentials: &TracelCredentials) -> Result<Self, ClientError> {
-        Self::connect_to(env.get_url(), env, credentials)
+        Self::connect_with_user_agent(env, credentials, UserAgent::default())
+    }
+
+    /// [`connect`](Client::connect) with the `User-Agent` of the calling program, sent from
+    /// the first request on.
+    pub fn connect_with_user_agent(
+        env: Env,
+        credentials: &TracelCredentials,
+        user_agent: UserAgent,
+    ) -> Result<Self, ClientError> {
+        Self::connect_to(env.get_url(), env, credentials, user_agent)
     }
 
     fn connect_to(
         url: Url,
         env: Env,
         credentials: &TracelCredentials,
+        user_agent: UserAgent,
     ) -> Result<Self, ClientError> {
-        let mut transport = ApiTransport::new(url);
-        transport.set_auth(authenticate(credentials)?);
+        let transport = ApiTransport::new(url)
+            .with_user_agent(user_agent)
+            .with_auth(authenticate(credentials)?);
 
         let url = transport.join("user");
         let user = transport.get_json::<UserResponseSchema>(url)?;
@@ -71,7 +84,17 @@ impl Client {
     /// For servers [`Env`] cannot name, such as a local devstack. Behaves like
     /// [`connect`](Client::connect) otherwise.
     pub fn from_url(url: Url, credentials: &TracelCredentials) -> Result<Self, ClientError> {
-        Self::connect_to(url, Env::Production, credentials)
+        Self::from_url_with_user_agent(url, credentials, UserAgent::default())
+    }
+
+    /// [`from_url`](Client::from_url) with the `User-Agent` of the calling program, sent from
+    /// the first request on.
+    pub fn from_url_with_user_agent(
+        url: Url,
+        credentials: &TracelCredentials,
+        user_agent: UserAgent,
+    ) -> Result<Self, ClientError> {
+        Self::connect_to(url, Env::Production, credentials, user_agent)
     }
 
     #[deprecated]

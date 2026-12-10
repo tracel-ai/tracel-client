@@ -8,6 +8,7 @@ pub mod upload;
 use reqwest::Url;
 
 use crate::transport::ApiTransport;
+use crate::user_agent::UserAgent;
 
 #[derive(Debug, Clone)]
 pub struct StationClient {
@@ -19,6 +20,12 @@ impl StationClient {
         Self {
             transport: ApiTransport::new(base_url),
         }
+    }
+
+    /// Sends the `User-Agent` of the calling program.
+    pub fn with_user_agent(mut self, user_agent: UserAgent) -> Self {
+        self.transport = self.transport.with_user_agent(user_agent);
+        self
     }
 
     pub fn experiments(&self) -> experiment::ExperimentClient<'_> {

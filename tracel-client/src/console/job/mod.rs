@@ -109,11 +109,6 @@ impl Client {
     /// a reader that sees a line skipped reads after the newest one it has.
     ///
     /// The client must be logged in before calling this method.
-    ///
-    /// # Guarantees
-    ///
-    /// - Unless the process already has a default rustls `CryptoProvider`, installs
-    ///   `ring` as that default.
     pub fn open_job_log_websocket(
         &self,
         namespace: &str,
@@ -124,7 +119,7 @@ impl Client {
             "projects/{namespace}/{project_name}/jobs/{job_num}/logs/ws"
         ));
         let mut websocket = WebSocketClient::new();
-        websocket.connect(url.as_str(), self.transport.auth())?;
+        websocket.connect(url, &self.transport)?;
         Ok(websocket)
     }
 

@@ -26,5 +26,7 @@ strum.workspace = true
 tungstenite.workspace = true
 tracing.workspace = true
 rustls.workspace = true
+rustls-native-certs.workspace = true
 rustls-platform-verifier.workspace = true
+webpki-roots.workspace = true
 directories.workspace = true
