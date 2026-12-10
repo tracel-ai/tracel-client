@@ -6,6 +6,8 @@ pub mod experiment;
 pub mod inference;
 pub mod job;
 pub mod model;
+pub mod model_catalog;
+pub mod model_collection;
 pub mod project;
 pub mod user;
 

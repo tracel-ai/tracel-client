@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::console::model_collection::response::ModelCollectionReferenceResponse;
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct CreatedByUserResponse {
     pub id: i32,
@@ -83,6 +85,9 @@ pub struct ModelResponse {
     pub latest_version: Option<u32>,
     #[serde(default)]
     pub aliases: Vec<ModelAliasResponse>,
+    /// The collection the model belongs to, or `None` when it is in no collection.
+    #[serde(default)]
+    pub collection: Option<ModelCollectionReferenceResponse>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
