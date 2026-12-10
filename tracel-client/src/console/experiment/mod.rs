@@ -136,12 +136,10 @@ impl Client {
     }
 
     /// Formats a WebSocket URL for the given experiment.
-    fn format_websocket_url(&self, owner_name: &str, project_name: &str, exp_num: i32) -> String {
-        self.transport
-            .join_websocket(&format!(
-                "projects/{owner_name}/{project_name}/experiments/{exp_num}/ws"
-            ))
-            .to_string()
+    fn format_websocket_url(&self, owner_name: &str, project_name: &str, exp_num: i32) -> Url {
+        self.transport.join_websocket(&format!(
+            "projects/{owner_name}/{project_name}/experiments/{exp_num}/ws"
+        ))
     }
 
     /// Create a new experiment for the given project.
@@ -171,10 +169,6 @@ impl Client {
         Ok(experiment_response)
     }
 
-    /// # Guarantees
-    ///
-    /// - Unless the process already has a default rustls `CryptoProvider`, installs
-    ///   `ring` as that default.
     pub fn create_experiment_run_websocket(
         &self,
         owner_name: &str,
@@ -185,7 +179,7 @@ impl Client {
 
         let ws_endpoint = self.format_websocket_url(owner_name, project_name, exp_num);
 
-        ws_client.connect(&ws_endpoint, self.transport.auth())?;
+        ws_client.connect(ws_endpoint, &self.transport)?;
 
         Ok(ws_client)
     }

@@ -34,7 +34,9 @@ thiserror = { version = "2.0.18" }
 strum = { version = "0.27.2", features = ["derive"] }
 tungstenite = { version = "0.28.0", features = ["rustls-tls-webpki-roots"] }
 rustls = { version = "0.23", features = ["ring"], default-features = false }
+rustls-native-certs = { version = "0.8" }
 rustls-platform-verifier = { version = "0.7" }
+webpki-roots = { version = "1.0" }
 tracing = { version = "0.1" }
 directories = { version = "6.0" }
 

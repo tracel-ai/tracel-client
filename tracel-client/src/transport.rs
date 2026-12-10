@@ -3,10 +3,12 @@ use std::time::Duration;
 
 use reqwest::Url;
 use reqwest::header::{AUTHORIZATION, HeaderValue};
+use rustls::ClientConfig;
 
 #[cfg(feature = "console")]
 use crate::console::{AccessToken, AppSession};
 use crate::error::{ApiErrorBody, ApiErrorCode, ClientError};
+use crate::tls::tls_config;
 
 const API_CALL_TIMEOUT: Duration = Duration::from_secs(120);
 
@@ -88,6 +90,7 @@ fn bearer_header(token: &str) -> Result<HeaderValue, ClientError> {
 #[derive(Debug, Clone)]
 pub struct ApiTransport {
     http_client: reqwest::blocking::Client,
+    tls: Arc<ClientConfig>,
     base_url: Url,
     auth: Auth,
 }
@@ -95,14 +98,15 @@ pub struct ApiTransport {
 #[allow(unused)]
 impl ApiTransport {
     pub fn new(base_url: Url) -> Self {
-        let tls = tls_config().expect("failed to build the TLS config of the HTTP client");
+        let tls = tls_config().expect("failed to build the TLS config of the client");
         let http_client = reqwest::blocking::Client::builder()
             .timeout(API_CALL_TIMEOUT)
-            .tls_backend_preconfigured(tls)
+            .tls_backend_preconfigured(offering_http2(tls.clone()))
             .build()
             .expect("failed to build HTTP client");
         Self {
             http_client,
+            tls: Arc::new(tls),
             base_url: with_trailing_slash(base_url),
             auth: Auth::None,
         }
@@ -123,6 +127,11 @@ impl ApiTransport {
 
     pub fn auth(&self) -> &Auth {
         &self.auth
+    }
+
+    /// The TLS config HTTP requests use, without the HTTP versions they offer.
+    pub fn tls(&self) -> &Arc<ClientConfig> {
+        &self.tls
     }
 
     pub fn request(
@@ -362,20 +371,10 @@ impl ResponseExt for reqwest::blocking::Response {
     }
 }
 
-/// The TLS config reqwest builds by default, on the `ring` provider of this
-/// client's own rather than on the process default: TLS 1.2 and 1.3,
-/// certificates checked by the platform verifier, ALPN offering HTTP/2 then
-/// HTTP/1.1.
-fn tls_config() -> Result<rustls::ClientConfig, rustls::Error> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
-    let verifier = rustls_platform_verifier::Verifier::new(provider.clone())?;
-    let mut config = rustls::ClientConfig::builder_with_provider(provider)
-        .with_safe_default_protocol_versions()?
-        .dangerous()
-        .with_custom_certificate_verifier(Arc::new(verifier))
-        .with_no_client_auth();
-    config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
-    Ok(config)
+/// Offers HTTP/2 then HTTP/1.1, as the TLS config reqwest builds by default does.
+fn offering_http2(mut tls: ClientConfig) -> ClientConfig {
+    tls.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
+    tls
 }
 
 #[cfg(test)]
@@ -384,7 +383,7 @@ mod tests {
 
     #[test]
     fn tls_config_runs_on_ring_and_offers_http2() {
-        let config = tls_config().unwrap();
+        let config = offering_http2(tls_config().unwrap());
 
         assert_eq!(
             config.crypto_provider().cipher_suites,

@@ -4,6 +4,7 @@ compile_error!("tracel-client requires at least one of the `console` or `station
 pub mod error;
 pub mod websocket;
 
+mod tls;
 mod transport;
 
 #[cfg(feature = "console")]

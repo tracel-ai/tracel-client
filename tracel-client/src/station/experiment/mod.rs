@@ -16,6 +16,8 @@ pub use response::{
     PresignedUploadUrlResponse,
 };
 
+use reqwest::Url;
+
 use crate::{ClientError, WebSocketClient, transport::ApiTransport, websocket::WebSocketError};
 
 pub struct ExperimentClient<'a> {
@@ -98,22 +100,21 @@ impl<'a> ExperimentClient<'a> {
         self.transport.get_optional_json(url)
     }
 
-    pub fn websocket_url(&self, experiment_num: i32) -> String {
+    fn format_websocket_url(&self, experiment_num: i32) -> Url {
         self.transport
             .join_websocket(&format!("experiments/{experiment_num}/ws"))
-            .to_string()
     }
 
-    /// # Guarantees
-    ///
-    /// - Unless the process already has a default rustls `CryptoProvider`, installs
-    ///   `ring` as that default.
+    pub fn websocket_url(&self, experiment_num: i32) -> String {
+        self.format_websocket_url(experiment_num).to_string()
+    }
+
     pub fn create_run_websocket(
         &self,
         experiment_num: i32,
     ) -> Result<WebSocketClient, WebSocketError> {
         let mut ws_client = WebSocketClient::new();
-        ws_client.connect(&self.websocket_url(experiment_num), self.transport.auth())?;
+        ws_client.connect(self.format_websocket_url(experiment_num), self.transport)?;
 
         Ok(ws_client)
     }
