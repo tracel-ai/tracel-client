@@ -8,6 +8,7 @@ use rustls::ClientConfig;
 #[cfg(feature = "console")]
 use crate::console::{AccessToken, AppSession};
 use crate::error::{ApiErrorBody, ApiErrorCode, ClientError};
+use crate::http_client::http_client_builder_with;
 use crate::tls::tls_config;
 use crate::user_agent::UserAgent;
 
@@ -101,9 +102,8 @@ pub struct ApiTransport {
 impl ApiTransport {
     pub fn new(base_url: Url) -> Self {
         let tls = tls_config().expect("failed to build the TLS config of the client");
-        let http_client = reqwest::blocking::Client::builder()
+        let http_client = http_client_builder_with(tls.clone())
             .timeout(API_CALL_TIMEOUT)
-            .tls_backend_preconfigured(offering_http2(tls.clone()))
             .build()
             .expect("failed to build HTTP client");
         Self {
@@ -377,30 +377,5 @@ impl ResponseExt for reqwest::blocking::Response {
                 }
             }
         }
-    }
-}
-
-/// Offers HTTP/2 then HTTP/1.1, as the TLS config reqwest builds by default does.
-fn offering_http2(mut tls: ClientConfig) -> ClientConfig {
-    tls.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
-    tls
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn tls_config_runs_on_ring_and_offers_http2() {
-        let config = offering_http2(tls_config().unwrap());
-
-        assert_eq!(
-            config.crypto_provider().cipher_suites,
-            rustls::crypto::ring::default_provider().cipher_suites
-        );
-        assert_eq!(
-            config.alpn_protocols,
-            [b"h2".to_vec(), b"http/1.1".to_vec()]
-        );
     }
 }
