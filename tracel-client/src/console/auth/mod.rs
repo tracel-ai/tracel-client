@@ -36,6 +36,7 @@ use crate::console::RefreshToken;
 use crate::console::client::Env;
 use crate::error::{ApiErrorBody, ApiErrorCode, ClientError};
 use crate::transport::{ApiTransport, ResponseExt};
+use crate::user_agent::UserAgent;
 
 use error::OAuthErrorResponse;
 use request::{DeviceCodeRequest, DeviceTokenRequest, RefreshTokenRequest, RevokeTokenRequest};
@@ -96,6 +97,13 @@ impl DeviceAuthClient {
             transport: ApiTransport::new(url),
             client_id: client_id.into(),
         }
+    }
+
+    /// Sends the `User-Agent` of the calling program, also when an
+    /// [`AppSession`](crate::console::AppSession) renews itself through this client.
+    pub fn with_user_agent(mut self, user_agent: UserAgent) -> Self {
+        self.transport = self.transport.with_user_agent(user_agent);
+        self
     }
 
     /// Returns the client identifier.

@@ -2,13 +2,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use reqwest::Url;
-use reqwest::header::{AUTHORIZATION, HeaderValue};
+use reqwest::header::{AUTHORIZATION, HeaderValue, USER_AGENT};
 use rustls::ClientConfig;
 
 #[cfg(feature = "console")]
 use crate::console::{AccessToken, AppSession};
 use crate::error::{ApiErrorBody, ApiErrorCode, ClientError};
 use crate::tls::tls_config;
+use crate::user_agent::UserAgent;
 
 const API_CALL_TIMEOUT: Duration = Duration::from_secs(120);
 
@@ -91,6 +92,7 @@ fn bearer_header(token: &str) -> Result<HeaderValue, ClientError> {
 pub struct ApiTransport {
     http_client: reqwest::blocking::Client,
     tls: Arc<ClientConfig>,
+    user_agent: UserAgent,
     base_url: Url,
     auth: Auth,
 }
@@ -107,18 +109,20 @@ impl ApiTransport {
         Self {
             http_client,
             tls: Arc::new(tls),
+            user_agent: UserAgent::default(),
             base_url: with_trailing_slash(base_url),
             auth: Auth::None,
         }
     }
 
-    pub fn with_auth(mut self, auth: Auth) -> Self {
-        self.auth = auth;
+    pub fn with_user_agent(mut self, user_agent: UserAgent) -> Self {
+        self.user_agent = user_agent;
         self
     }
 
-    pub fn set_auth(&mut self, auth: Auth) {
+    pub fn with_auth(mut self, auth: Auth) -> Self {
         self.auth = auth;
+        self
     }
 
     pub fn base_url(&self) -> &Url {
@@ -127,6 +131,10 @@ impl ApiTransport {
 
     pub fn auth(&self) -> &Auth {
         &self.auth
+    }
+
+    pub fn user_agent(&self) -> &UserAgent {
+        &self.user_agent
     }
 
     /// The TLS config HTTP requests use, without the HTTP versions they offer.
@@ -152,6 +160,7 @@ impl ApiTransport {
         let request = self
             .http_client
             .request(method, url)
+            .header(USER_AGENT, self.user_agent.header())
             .header("X-SDK-Version", env!("CARGO_PKG_VERSION"));
 
         match presented.header() {

@@ -6,6 +6,7 @@ pub mod websocket;
 
 mod tls;
 mod transport;
+mod user_agent;
 
 #[cfg(feature = "console")]
 pub mod console;
@@ -14,4 +15,5 @@ pub mod station;
 
 pub use error::{ApiErrorCode, ClientError};
 pub use reqwest::Url;
+pub use user_agent::{InvalidUserAgent, UserAgent};
 pub use websocket::WebSocketClient;

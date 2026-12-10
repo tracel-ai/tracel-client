@@ -1,7 +1,7 @@
 use std::{net::TcpStream, thread, time::Duration};
 
 use reqwest::Url;
-use reqwest::header::AUTHORIZATION;
+use reqwest::header::{AUTHORIZATION, USER_AGENT};
 use serde::{Serialize, de::DeserializeOwned};
 
 use thiserror::Error;
@@ -270,8 +270,10 @@ fn handshake(
     presented: &Presented,
 ) -> Result<Socket, tungstenite::Error> {
     let mut request = url.as_str().into_client_request()?;
+    let headers = request.headers_mut();
+    headers.insert(USER_AGENT, transport.user_agent().header().clone());
     if let Some(value) = presented.header() {
-        request.headers_mut().insert(AUTHORIZATION, value.clone());
+        headers.insert(AUTHORIZATION, value.clone());
     }
 
     let stream = TcpStream::connect(&*url.socket_addrs(|| None)?)?;
