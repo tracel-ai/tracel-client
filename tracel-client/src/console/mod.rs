@@ -5,6 +5,7 @@ pub mod dataset;
 pub mod experiment;
 pub mod inference;
 pub mod job;
+pub mod metabolic;
 pub mod model;
 pub mod model_catalog;
 pub mod model_collection;
