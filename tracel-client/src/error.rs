@@ -30,6 +30,7 @@ pub enum ApiErrorCode {
     ModelCollectionConflict,
     InvalidModelCollectionName,
     ComputeProviderJob,
+    InvalidMetabolicClusterKeyName,
     JobLog,
     Unauthenticated,
     CredentialNotAllowed,
