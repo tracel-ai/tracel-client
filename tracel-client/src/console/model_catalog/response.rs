@@ -39,23 +39,3 @@ pub struct ModelCatalogVersionResponse {
     pub created_at: String,
     pub metadata: serde_json::Value,
 }
-
-/// A page of catalog entries: the project's collections, then its models in no collection.
-#[derive(Serialize, Deserialize, Clone, Debug)]
-pub struct ModelCatalogPageResponse {
-    pub items: Vec<ModelCatalogEntryResponse>,
-    pub total: u64,
-    /// Zero-based page number.
-    pub page: u32,
-    pub per_page: u32,
-}
-
-/// A page of the models of one collection.
-#[derive(Serialize, Deserialize, Clone, Debug)]
-pub struct ModelCatalogModelPageResponse {
-    pub items: Vec<ModelCatalogModelResponse>,
-    pub total: u64,
-    /// Zero-based page number.
-    pub page: u32,
-    pub per_page: u32,
-}

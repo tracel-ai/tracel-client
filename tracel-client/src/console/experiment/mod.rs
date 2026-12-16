@@ -10,7 +10,6 @@ use serde_json::Value;
 
 use crate::{
     ClientError, WebSocketClient,
-    console::Client,
     console::experiment::{
         body::CreateExperimentSchema,
         request::{
@@ -19,10 +18,10 @@ use crate::{
         },
         response::{
             ActivityTreeResponse, ExperimentDetailsResponse, ExperimentLogQueryResponse,
-            ExperimentResponse, ListExperimentsResponse, MetricMetadataResponse, MetricResponse,
-            MetricSummaryResponse,
+            ExperimentResponse, MetricMetadataResponse, MetricResponse, MetricSummaryResponse,
         },
     },
+    console::{Client, PageResponse, page::append_page},
     websocket::WebSocketError,
 };
 
@@ -33,7 +32,7 @@ impl Client {
         owner_name: &str,
         project_name: &str,
         query: ListExperimentsQuery,
-    ) -> Result<ListExperimentsResponse, ClientError> {
+    ) -> Result<PageResponse<ExperimentDetailsResponse>, ClientError> {
         let mut url = self
             .transport
             .join(&format!("projects/{owner_name}/{project_name}/experiments"));
@@ -201,13 +200,7 @@ impl Client {
 }
 
 fn append_list_query(query: &ListExperimentsQuery, url: &mut Url) {
-    if let Some(page) = query.page {
-        url.query_pairs_mut().append_pair("page", &page.to_string());
-    }
-    if let Some(limit) = query.limit {
-        url.query_pairs_mut()
-            .append_pair("limit", &limit.to_string());
-    }
+    append_page(query.page, url);
     for sort in &query.sort {
         url.query_pairs_mut().append_pair("sort", sort);
     }

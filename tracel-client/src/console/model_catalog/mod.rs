@@ -5,11 +5,11 @@ use reqwest::Url;
 
 use crate::{
     ClientError,
-    console::Client,
     console::model_catalog::{
         request::ModelCatalogPageQuery,
-        response::{ModelCatalogModelPageResponse, ModelCatalogPageResponse},
+        response::{ModelCatalogEntryResponse, ModelCatalogModelResponse},
     },
+    console::{Client, PageResponse, page::append_page},
 };
 
 impl Client {
@@ -22,7 +22,7 @@ impl Client {
         namespace: &str,
         project_name: &str,
         query: &ModelCatalogPageQuery,
-    ) -> Result<ModelCatalogPageResponse, ClientError> {
+    ) -> Result<PageResponse<ModelCatalogEntryResponse>, ClientError> {
         let mut url = self.transport.join(&format!(
             "projects/{namespace}/{project_name}/model-catalog"
         ));
@@ -40,7 +40,7 @@ impl Client {
         project_name: &str,
         collection_slug: &str,
         query: &ModelCatalogPageQuery,
-    ) -> Result<ModelCatalogModelPageResponse, ClientError> {
+    ) -> Result<PageResponse<ModelCatalogModelResponse>, ClientError> {
         let mut url = self.transport.join(&format!(
             "projects/{namespace}/{project_name}/model-collections/{collection_slug}/models"
         ));
@@ -51,13 +51,7 @@ impl Client {
 }
 
 fn append_page_query(query: &ModelCatalogPageQuery, url: &mut Url) {
-    if let Some(page) = query.page {
-        url.query_pairs_mut().append_pair("page", &page.to_string());
-    }
-    if let Some(limit) = query.limit {
-        url.query_pairs_mut()
-            .append_pair("limit", &limit.to_string());
-    }
+    append_page(query.page, url);
     if let Some(search) = &query.search {
         url.query_pairs_mut().append_pair("search", search);
     }

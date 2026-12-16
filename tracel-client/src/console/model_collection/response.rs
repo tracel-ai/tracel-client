@@ -15,16 +15,6 @@ pub struct ModelCollectionResponse {
     pub model_count: u64,
 }
 
-/// A page of model collections.
-#[derive(Serialize, Deserialize, Clone, Debug)]
-pub struct ModelCollectionPageResponse {
-    pub items: Vec<ModelCollectionResponse>,
-    pub total: u64,
-    /// Zero-based page number.
-    pub page: u32,
-    pub per_page: u32,
-}
-
 /// The collection a model belongs to.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct ModelCollectionReferenceResponse {

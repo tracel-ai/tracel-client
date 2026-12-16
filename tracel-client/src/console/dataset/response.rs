@@ -9,12 +9,6 @@ pub struct DatasetResponse {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
-pub struct DatasetListResponse {
-    pub items: Vec<DatasetResponse>,
-    pub total_count: u64,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct DatasetVersionResponse {
     pub id: String,
     pub dataset_id: String,
@@ -30,12 +24,6 @@ pub struct DatasetVersionResponse {
 pub enum SourceKindResponse {
     AnnotationSet,
     DirectUpload,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug)]
-pub struct DatasetVersionListResponse {
-    pub items: Vec<DatasetVersionResponse>,
-    pub total_count: u64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

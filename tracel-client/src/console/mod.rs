@@ -14,6 +14,7 @@ pub mod user;
 
 mod app_session;
 mod credentials;
+mod page;
 mod session;
 
 pub use app_session::{
@@ -21,3 +22,4 @@ pub use app_session::{
 };
 pub use client::{Client, Env};
 pub use credentials::{AccessToken, RefreshToken, TracelCredentials};
+pub use page::{PageRequest, PageResponse};

@@ -1,14 +1,12 @@
 use serde::{Deserialize, Serialize};
 
-/// Query parameters for listing project experiments.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+use crate::console::PageRequest;
+
+/// Which page of a project's experiments to list, and in what order.
+#[derive(Debug, Clone)]
 pub struct ListExperimentsQuery {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub page: Option<u32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub limit: Option<u32>,
+    pub page: PageRequest,
     /// Sort fields in `field` or `field,asc` / `field,desc` form.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sort: Vec<String>,
 }
 

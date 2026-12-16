@@ -5,14 +5,14 @@ use reqwest::Url;
 
 use crate::{
     ClientError,
-    console::Client,
     console::model_collection::{
         request::{
             CreateModelCollectionRequest, ModelCollectionPageQuery, MoveModelToCollectionRequest,
             UpdateModelCollectionRequest,
         },
-        response::{ModelCollectionPageResponse, ModelCollectionResponse},
+        response::ModelCollectionResponse,
     },
+    console::{Client, PageResponse, page::append_page},
 };
 
 impl Client {
@@ -39,7 +39,7 @@ impl Client {
         namespace: &str,
         project_name: &str,
         query: &ModelCollectionPageQuery,
-    ) -> Result<ModelCollectionPageResponse, ClientError> {
+    ) -> Result<PageResponse<ModelCollectionResponse>, ClientError> {
         let mut url = self.transport.join(&format!(
             "projects/{namespace}/{project_name}/model-collections"
         ));
@@ -127,13 +127,7 @@ impl Client {
 }
 
 fn append_page_query(query: &ModelCollectionPageQuery, url: &mut Url) {
-    if let Some(page) = query.page {
-        url.query_pairs_mut().append_pair("page", &page.to_string());
-    }
-    if let Some(limit) = query.limit {
-        url.query_pairs_mut()
-            .append_pair("limit", &limit.to_string());
-    }
+    append_page(query.page, url);
     if let Some(search) = &query.search {
         url.query_pairs_mut().append_pair("search", search);
     }

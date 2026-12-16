@@ -35,14 +35,6 @@ pub struct CreatedByUserResponse {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct ListExperimentsResponse {
-    pub items: Vec<ExperimentDetailsResponse>,
-    pub total: u64,
-    pub page: u32,
-    pub per_page: u32,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct MetricEntryResponse {
     pub epoch: usize,
     pub iteration: usize,
