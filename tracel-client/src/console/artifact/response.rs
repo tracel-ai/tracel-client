@@ -49,7 +49,19 @@ pub struct ArtifactResponse {
     pub kind: String,
     pub bucket_id: String,
     pub experiment: ArtifactSourceResponse,
-    pub manifest: serde_json::Value,
+    pub manifest: ArtifactManifestResponse,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct ArtifactManifestResponse {
+    pub files: Vec<ArtifactFileResponse>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct ArtifactFileResponse {
+    pub rel_path: String,
+    pub size_bytes: u64,
+    pub checksum: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
