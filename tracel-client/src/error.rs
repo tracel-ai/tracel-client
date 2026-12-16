@@ -12,6 +12,7 @@ pub enum ApiErrorCode {
     ProjectAlreadyExists,
     UnsupportedSdkVersion,
     LimitReached,
+    Project,
     Experiment,
     ExperimentArtifact,
     Dataset,
