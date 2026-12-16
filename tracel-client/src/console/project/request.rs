@@ -10,6 +10,14 @@ pub enum Visibility {
     Public,
 }
 
+/// What a project is for, which decides the modules the Tracel Console offers it.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ProjectType {
+    Mlops,
+    Metabolic,
+}
+
 /// Operating system of a binary target. Serializes to match the server's
 /// `OperatingSystem` enum (lowercase: `windows`, `linux`, `macos`).
 #[derive(Debug, Serialize, Clone, Copy, PartialEq, Eq)]
