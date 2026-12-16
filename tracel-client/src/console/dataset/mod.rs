@@ -1,20 +1,22 @@
 pub mod request;
 pub mod response;
 
+mod body;
+
 use crate::{
     ClientError,
-    console::Client,
     console::dataset::{
+        body::QueryPageBody,
         request::{
             AddDatasetVersionUploadItemsRequest, CompleteDatasetVersionUploadRequest,
-            CreateDatasetRequest, QueryDatasetVersionsRequest, QueryDatasetsRequest,
+            CreateDatasetRequest,
         },
         response::{
-            AddDatasetVersionUploadItemsResponse, DatasetListResponse, DatasetResponse,
-            DatasetVersionItemsPageResponse, DatasetVersionListResponse, DatasetVersionResponse,
-            StartedDatasetVersionUploadResponse,
+            AddDatasetVersionUploadItemsResponse, DatasetResponse, DatasetVersionItemsPageResponse,
+            DatasetVersionResponse, StartedDatasetVersionUploadResponse,
         },
     },
+    console::{Client, PageRequest, PageResponse},
 };
 
 impl Client {
@@ -33,18 +35,18 @@ impl Client {
         )
     }
 
-    /// Queries the datasets of a project.
+    /// Lists a page of a project's datasets.
     ///
     /// The client must be logged in before calling this method.
     pub fn query_datasets(
         &self,
         namespace: &str,
         project_name: &str,
-        req: QueryDatasetsRequest,
-    ) -> Result<DatasetListResponse, ClientError> {
+        page: PageRequest,
+    ) -> Result<PageResponse<DatasetResponse>, ClientError> {
         self.transport.post_json(
             format!("projects/{namespace}/{project_name}/datasets/query"),
-            Some(req),
+            Some(QueryPageBody::from(page)),
         )
     }
 
@@ -62,7 +64,7 @@ impl Client {
         ))
     }
 
-    /// Queries the published versions of a dataset.
+    /// Lists a page of a dataset's published versions.
     ///
     /// The client must be logged in before calling this method.
     pub fn query_dataset_versions(
@@ -70,11 +72,11 @@ impl Client {
         namespace: &str,
         project_name: &str,
         dataset_name: &str,
-        req: QueryDatasetVersionsRequest,
-    ) -> Result<DatasetVersionListResponse, ClientError> {
+        page: PageRequest,
+    ) -> Result<PageResponse<DatasetVersionResponse>, ClientError> {
         self.transport.post_json(
             format!("projects/{namespace}/{project_name}/datasets/{dataset_name}/versions"),
-            Some(req),
+            Some(QueryPageBody::from(page)),
         )
     }
 
