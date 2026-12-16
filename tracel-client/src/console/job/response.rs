@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use serde_with::{DeserializeFromStr, SerializeDisplay};
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct QueuedJobResponse {
@@ -19,8 +20,7 @@ pub struct ProjectJobResponse {
     pub job_num: i32,
     pub job_project_version: String,
     pub job_command: String,
-    /// `new`, `running`, `pending_cancellation`, `completed`, `failed` or `cancelled`.
-    pub status: String,
+    pub status: JobStatus,
     pub execution_context: Option<ExecutionContextResponse>,
     pub created_at: String,
     pub started_at: Option<String>,
@@ -34,13 +34,35 @@ pub struct JobResponse {
     pub job_project: JobProjectResponse,
     pub job_project_version: String,
     pub job_command: String,
-    /// `new`, `running`, `pending_cancellation`, `completed`, `failed` or `cancelled`.
-    pub status: String,
+    pub status: JobStatus,
     pub status_message: String,
     pub execution_context: Option<ExecutionContextResponse>,
     pub created_at: String,
     pub started_at: Option<String>,
     pub completed_at: Option<String>,
+}
+
+#[derive(
+    Clone,
+    Debug,
+    PartialEq,
+    Eq,
+    strum::Display,
+    strum::EnumString,
+    SerializeDisplay,
+    DeserializeFromStr,
+)]
+#[strum(serialize_all = "snake_case")]
+pub enum JobStatus {
+    New,
+    Running,
+    PendingCancellation,
+    Completed,
+    Failed,
+    Cancelled,
+    /// A status this client does not know, as the server wrote it.
+    #[strum(default)]
+    Unknown(String),
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
