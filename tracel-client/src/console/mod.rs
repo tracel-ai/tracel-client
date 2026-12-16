@@ -1,6 +1,7 @@
 pub mod artifact;
 pub mod auth;
 pub mod client;
+pub mod compute;
 pub mod dataset;
 pub mod experiment;
 pub mod inference;

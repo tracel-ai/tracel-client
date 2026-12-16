@@ -10,6 +10,7 @@ use thiserror::Error;
 #[non_exhaustive]
 pub enum ApiErrorCode {
     ProjectAlreadyExists,
+    Namespace,
     UnsupportedSdkVersion,
     LimitReached,
     Project,
@@ -30,6 +31,8 @@ pub enum ApiErrorCode {
     ModelCollection,
     ModelCollectionConflict,
     InvalidModelCollectionName,
+    ComputeProvider,
+    ComputeProviderGroup,
     ComputeProviderJob,
     InvalidMetabolicClusterKeyName,
     InvalidMetabolicNodeName,
