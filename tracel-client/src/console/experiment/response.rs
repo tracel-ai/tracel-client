@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+use serde_with::{DeserializeFromStr, SerializeDisplay};
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
 pub struct ExperimentResponse {
@@ -17,13 +18,35 @@ pub struct ExperimentDetailsResponse {
     pub experiment_num: i32,
     pub project_id: i32,
     pub name: Option<String>,
-    pub status: String,
+    pub status: ExperimentStatus,
     pub description: String,
     pub config: Value,
     pub created_by: CreatedByUserResponse,
     pub created_at: String,
     pub configurations: HashMap<String, Value>,
     pub attributes: HashMap<String, Value>,
+}
+
+#[derive(
+    Clone,
+    Debug,
+    PartialEq,
+    Eq,
+    strum::Display,
+    strum::EnumString,
+    SerializeDisplay,
+    DeserializeFromStr,
+)]
+#[strum(serialize_all = "snake_case")]
+pub enum ExperimentStatus {
+    New,
+    Running,
+    Completed,
+    Failed,
+    CancelRequested,
+    /// A status this client does not know, as the server wrote it.
+    #[strum(default)]
+    Unknown(String),
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
