@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use serde_with::{DeserializeFromStr, SerializeDisplay};
 
 /// Who can access a project: kept in sync with the server's own `private`/`public` values.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -8,6 +9,31 @@ pub enum Visibility {
     Private,
     /// Every user can see the project.
     Public,
+}
+
+/// What a project is for, which is fixed when it is created.
+#[derive(
+    Clone,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    strum::Display,
+    strum::EnumString,
+    SerializeDisplay,
+    DeserializeFromStr,
+)]
+#[strum(serialize_all = "snake_case")]
+pub enum ProjectType {
+    /// Experiments, models, datasets and jobs. What the Tracel Console makes when no type is
+    /// asked for.
+    #[default]
+    Mlops,
+    /// A Metabolic cluster that serves models.
+    Metabolic,
+    /// A type this client does not know, as the server wrote it.
+    #[strum(default)]
+    Unknown(String),
 }
 
 /// Operating system of a binary target. Serializes to match the server's

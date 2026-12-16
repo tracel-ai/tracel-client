@@ -8,7 +8,7 @@ use crate::{
     console::Client,
     console::project::{
         body::CreateProjectRequest,
-        request::{PublishProjectVersionRequest, Visibility},
+        request::{ProjectType, PublishProjectVersionRequest, Visibility},
         response::{CodeUploadUrlsResponse, ProjectListResponse, ProjectResponse},
     },
 };
@@ -19,27 +19,33 @@ impl Client {
         project_name: &str,
         project_description: Option<&str>,
         visibility: Visibility,
+        project_type: Option<ProjectType>,
         path: impl AsRef<str>,
     ) -> Result<ProjectResponse, ClientError> {
         let project_data = CreateProjectRequest {
             name: project_name.to_string(),
             description: project_description.map(|desc| desc.to_string()),
             visibility,
+            project_type,
         };
 
         self.transport.post_json(path, Some(project_data))
     }
 
+    /// Creates a project owned by the logged in user, of `project_type`, or of the type the
+    /// Tracel Console makes when it is `None`.
     pub fn create_user_project(
         &self,
         project_name: &str,
         project_description: Option<&str>,
         visibility: Visibility,
+        project_type: Option<ProjectType>,
     ) -> Result<ProjectResponse, ClientError> {
         self.create_project(
             project_name,
             project_description,
             visibility,
+            project_type,
             "user/projects",
         )
     }
@@ -74,17 +80,21 @@ impl Client {
             .get_json(format!("organizations/{owner_name}/projects"))
     }
 
+    /// Creates a project owned by the organization `owner_name`, of `project_type`, or of the
+    /// type the Tracel Console makes when it is `None`.
     pub fn create_organization_project(
         &self,
         owner_name: &str,
         project_name: &str,
         project_description: Option<&str>,
         visibility: Visibility,
+        project_type: Option<ProjectType>,
     ) -> Result<ProjectResponse, ClientError> {
         self.create_project(
             project_name,
             project_description,
             visibility,
+            project_type,
             format!("organizations/{owner_name}/projects"),
         )
     }

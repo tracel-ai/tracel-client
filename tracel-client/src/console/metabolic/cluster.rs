@@ -1,6 +1,10 @@
+use serde::Serialize;
+use serde_json::json;
+
 use super::{
-    MetabolicClusterKeyResponse, MetabolicNodeResponse, MetabolicProgramResponse,
-    MintedMetabolicClusterKeyResponse,
+    IssuedMetabolicNodeEnrollmentTokenResponse, MetabolicClusterKeyResponse, MetabolicNodeResponse,
+    MetabolicProgramResponse, MintedMetabolicClusterKeyResponse,
+    enrollment_token::IssueEnrollmentTokenRequest,
     key::{KeyListResponse, MintKeyRequest},
     response::{MetabolicClusterResponse, MetabolicNodeListResponse, MetabolicProgramListResponse},
 };
@@ -28,18 +32,44 @@ impl Client {
             "projects/{namespace}/{project_name}/metabolic-cluster"
         ))?;
 
-        Ok(cluster.map(|cluster| MetabolicCluster {
-            transport: self.transport.clone(),
+        Ok(cluster.map(|cluster| MetabolicCluster::of(self, namespace, project_name, cluster)))
+    }
+
+    /// Finds the project's Metabolic cluster, creating it, named after the project, when the
+    /// project holds none. The Tracel Console refuses a project that is not a Metabolic one.
+    ///
+    /// The client must be logged in before calling this method.
+    pub fn create_metabolic_cluster(
+        &self,
+        namespace: &str,
+        project_name: &str,
+    ) -> Result<MetabolicCluster, ClientError> {
+        let cluster: MetabolicClusterResponse = self.transport.post_json(
+            format!("projects/{namespace}/{project_name}/metabolic-clusters"),
+            None::<()>,
+        )?;
+
+        Ok(MetabolicCluster::of(self, namespace, project_name, cluster))
+    }
+}
+
+impl MetabolicCluster {
+    fn of(
+        client: &Client,
+        namespace: &str,
+        project_name: &str,
+        cluster: MetabolicClusterResponse,
+    ) -> Self {
+        Self {
+            transport: client.transport.clone(),
             path: format!(
                 "projects/{namespace}/{project_name}/metabolic-clusters/{}",
                 cluster.name
             ),
             cluster,
-        }))
+        }
     }
-}
 
-impl MetabolicCluster {
     pub fn name(&self) -> &str {
         &self.cluster.name
     }
@@ -53,6 +83,76 @@ impl MetabolicCluster {
     pub fn nodes(&self) -> Result<Vec<MetabolicNodeResponse>, ClientError> {
         self.transport
             .get_json(format!("{}/nodes", self.path))
+            .map(|list: MetabolicNodeListResponse| list.nodes)
+    }
+
+    /// Issues a token that lets one machine join the cluster as the node `node_name`, for
+    /// 15 minutes. The token's secret is in the answer and nowhere else.
+    pub fn issue_node_enrollment_token(
+        &self,
+        node_name: &str,
+    ) -> Result<IssuedMetabolicNodeEnrollmentTokenResponse, ClientError> {
+        self.transport.post_json(
+            format!("{}/node-enrollment-tokens", self.path),
+            Some(IssueEnrollmentTokenRequest { node_name }),
+        )
+    }
+
+    /// Renames the node with id `node_id`. No other node that has not been revoked may hold
+    /// the name.
+    pub fn rename_node(&self, node_id: &str, name: &str) -> Result<(), ClientError> {
+        #[derive(Serialize)]
+        struct Rename<'a> {
+            name: &'a str,
+        }
+        self.transport.put(
+            format!("{}/nodes/{node_id}/name", self.path),
+            Some(Rename { name }),
+        )
+    }
+
+    /// Revokes the node with id `node_id`, for good. Its tunnel closes at once, which ends the
+    /// replies it is writing.
+    pub fn revoke_node(&self, node_id: &str) -> Result<(), ClientError> {
+        self.transport
+            .delete(format!("{}/nodes/{node_id}", self.path))
+    }
+
+    /// Asks the node with id `node_id` to move to the newest release published for its
+    /// platform, once the replies it is writing have ended. Answers the cluster's nodes as they
+    /// are after the change.
+    pub fn upgrade_node(&self, node_id: &str) -> Result<Vec<MetabolicNodeResponse>, ClientError> {
+        self.change_nodes(json!({
+            "nodes": [],
+            "nodes_to_upgrade": [node_id],
+            "nodes_to_revoke": [],
+        }))
+    }
+
+    /// Takes every program off the cards of `node`, which keeps the role it has. Answers the
+    /// cluster's nodes as they are after the change.
+    pub fn unload_node(
+        &self,
+        node: &MetabolicNodeResponse,
+    ) -> Result<Vec<MetabolicNodeResponse>, ClientError> {
+        self.change_nodes(json!({
+            "nodes": [{
+                "node_id": node.id,
+                "expected_generation": null,
+                "controller_node_id": node.controller_node_id,
+                "groups": [],
+            }],
+            "nodes_to_upgrade": [],
+            "nodes_to_revoke": [],
+        }))
+    }
+
+    fn change_nodes(
+        &self,
+        changes: serde_json::Value,
+    ) -> Result<Vec<MetabolicNodeResponse>, ClientError> {
+        self.transport
+            .patch_json(format!("{}/nodes", self.path), Some(changes))
             .map(|list: MetabolicNodeListResponse| list.nodes)
     }
 
