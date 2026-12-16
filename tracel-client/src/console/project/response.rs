@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::request::Visibility;
+use super::request::{ProjectType, Visibility};
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct ProjectResponse {
@@ -14,6 +14,9 @@ pub struct ProjectResponse {
     #[serde(default)]
     pub created_at: String,
     pub visibility: Visibility,
+    /// `Mlops` when the Tracel Console tells none, since it made only those before it had types.
+    #[serde(default)]
+    pub project_type: ProjectType,
 }
 
 pub type ProjectListResponse = Vec<ProjectResponse>;

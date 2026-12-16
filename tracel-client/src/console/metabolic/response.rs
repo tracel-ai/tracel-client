@@ -22,6 +22,8 @@ pub struct MetabolicNodeResponse {
     pub upgrade: NodeUpgradeResponse,
     /// How lending the node's cards to another node goes, when it is asked to lend them.
     pub lending: Option<NodeLendingResponse>,
+    /// The node that runs this one's programs on its cards, when this node only lends them.
+    pub controller_node_id: Option<String>,
 }
 
 #[derive(
@@ -48,6 +50,8 @@ pub enum NodeStatus {
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct NodeFactsResponse {
+    /// The release of the node program, such as `v0.3.17`.
+    pub agent_version: String,
     pub cards: Vec<CardResponse>,
 }
 
@@ -151,7 +155,38 @@ pub enum LoadStart {
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct NodeUpgradeResponse {
+    /// The newest release the node can move to, or `None` when it runs it.
+    pub available_version: Option<String>,
+    /// The upgrade the node was asked for and has not finished.
+    pub requested: Option<RequestedUpgradeResponse>,
     pub last_failure: Option<FailedUpgradeResponse>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct RequestedUpgradeResponse {
+    pub version: String,
+    pub requested_at: String,
+    /// What the node reports it is doing, or `None` before it starts.
+    pub phase: Option<UpgradePhase>,
+}
+
+#[derive(
+    Clone,
+    Debug,
+    PartialEq,
+    Eq,
+    strum::Display,
+    strum::EnumString,
+    SerializeDisplay,
+    DeserializeFromStr,
+)]
+#[strum(serialize_all = "snake_case")]
+pub enum UpgradePhase {
+    Downloading,
+    Restarting,
+    /// A phase this client does not know, as the server wrote it.
+    #[strum(default)]
+    Unknown(String),
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
