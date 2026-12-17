@@ -2,13 +2,19 @@ use serde::Serialize;
 use serde_json::json;
 
 use super::{
-    IssuedMetabolicNodeEnrollmentTokenResponse, MetabolicClusterKeyResponse, MetabolicNodeResponse,
-    MetabolicProgramResponse, MintedMetabolicClusterKeyResponse,
+    IssuedMetabolicNodeEnrollmentTokenResponse, MetabolicClusterKeyResponse,
+    MetabolicListedNodeBenchResponse, MetabolicNodeBenchResponse,
+    MetabolicNodeBenchWithReportResponse, MetabolicNodeResponse, MetabolicProgramResponse,
+    MintedMetabolicClusterKeyResponse,
     enrollment_token::IssueEnrollmentTokenRequest,
     key::{KeyListResponse, MintKeyRequest},
     response::{MetabolicClusterResponse, MetabolicNodeListResponse, MetabolicProgramListResponse},
 };
-use crate::{ClientError, console::Client, transport::ApiTransport};
+use crate::{
+    ClientError,
+    console::{Client, PageRequest, PageResponse, page::append_page},
+    transport::ApiTransport,
+};
 
 /// A project's Metabolic cluster, found once with [`Client::metabolic_cluster`], through which
 /// its nodes and programs are read.
@@ -190,5 +196,37 @@ impl MetabolicCluster {
     pub fn revoke_key(&self, key_id: &str) -> Result<(), ClientError> {
         self.transport
             .delete(format!("{}/keys/{key_id}", self.path))
+    }
+
+    /// Orders a bench of the node with id `node_id`: the node lets its replies in progress end,
+    /// measures the programs it holds and sends its report. The bench answered is the order,
+    /// which the node has not taken yet.
+    ///
+    /// The Tracel Console refuses a node that was revoked, that is not connected, or that
+    /// already has a bench under way.
+    pub fn start_bench(&self, node_id: &str) -> Result<MetabolicNodeBenchResponse, ClientError> {
+        self.transport
+            .post_json(format!("{}/nodes/{node_id}/benches", self.path), None::<()>)
+    }
+
+    /// Lists a page of the cluster's benches, newest first, without their reports. `page` is
+    /// 0-based, and the Tracel Console holds at most 50 benches in one.
+    pub fn benches(
+        &self,
+        page: PageRequest,
+    ) -> Result<PageResponse<MetabolicListedNodeBenchResponse>, ClientError> {
+        let mut url = self.transport.join(&format!("{}/benches", self.path));
+        append_page(page, &mut url);
+
+        self.transport.get_json(url)
+    }
+
+    /// Reads the bench with id `bench_id`, with its report once the report arrived.
+    pub fn bench(
+        &self,
+        bench_id: &str,
+    ) -> Result<MetabolicNodeBenchWithReportResponse, ClientError> {
+        self.transport
+            .get_json(format!("{}/benches/{bench_id}", self.path))
     }
 }
