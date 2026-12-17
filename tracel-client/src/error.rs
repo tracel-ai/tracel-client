@@ -37,6 +37,7 @@ pub enum ApiErrorCode {
     InvalidMetabolicClusterKeyName,
     InvalidMetabolicNodeName,
     MetabolicNodeNameTaken,
+    MetabolicNodeBench,
     JobLog,
     Unauthenticated,
     CredentialNotAllowed,
