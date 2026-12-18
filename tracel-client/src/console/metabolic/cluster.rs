@@ -1,14 +1,19 @@
-use serde::Serialize;
+use std::fmt::Display;
+
+use serde::{Deserialize, Serialize};
 use serde_json::json;
+use uuid::Uuid;
 
 use super::{
     IssuedMetabolicNodeEnrollmentTokenResponse, MetabolicClusterKeyResponse,
-    MetabolicListedNodeBenchResponse, MetabolicNodeBenchResponse,
-    MetabolicNodeBenchWithReportResponse, MetabolicNodeResponse, MetabolicProgramResponse,
-    MintedMetabolicClusterKeyResponse,
+    MetabolicListedNodeBenchResponse, MetabolicLogPageResponse, MetabolicLogQuery,
+    MetabolicNodeBenchResponse, MetabolicNodeBenchWithReportResponse, MetabolicNodeResponse,
+    MetabolicProgramResponse, MetabolicTuningResponse, MintedMetabolicClusterKeyResponse,
     enrollment_token::IssueEnrollmentTokenRequest,
     key::{KeyListResponse, MintKeyRequest},
-    response::{MetabolicClusterResponse, MetabolicNodeListResponse, MetabolicProgramListResponse},
+    node::MetabolicNodeListResponse,
+    program::MetabolicProgramListResponse,
+    tuning::TuningListResponse,
 };
 use crate::{
     ClientError,
@@ -16,12 +21,21 @@ use crate::{
     transport::ApiTransport,
 };
 
+#[derive(Deserialize, Clone, Debug)]
+pub struct MetabolicClusterResponse {
+    pub name: String,
+    pub url: String,
+    /// The group the cluster's log is kept in. The Tracel Console makes it when the first node
+    /// writes to it, so a cluster that no node has written to has none.
+    pub inference_group: Option<String>,
+}
+
 /// A project's Metabolic cluster, found once with [`Client::metabolic_cluster`], through which
-/// its nodes and programs are read.
+/// its nodes, programs, keys, benches, log and tunings are read and changed.
 #[derive(Clone, Debug)]
 pub struct MetabolicCluster {
     transport: ApiTransport,
-    path: String,
+    project_path: String,
     cluster: MetabolicClusterResponse,
 }
 
@@ -34,9 +48,10 @@ impl Client {
         namespace: &str,
         project_name: &str,
     ) -> Result<Option<MetabolicCluster>, ClientError> {
-        let cluster: Option<MetabolicClusterResponse> = self.transport.get_json(format!(
-            "projects/{namespace}/{project_name}/metabolic-cluster"
-        ))?;
+        let cluster = read_cluster(
+            &self.transport,
+            &format!("projects/{namespace}/{project_name}"),
+        )?;
 
         Ok(cluster.map(|cluster| MetabolicCluster::of(self, namespace, project_name, cluster)))
     }
@@ -68,10 +83,7 @@ impl MetabolicCluster {
     ) -> Self {
         Self {
             transport: client.transport.clone(),
-            path: format!(
-                "projects/{namespace}/{project_name}/metabolic-clusters/{}",
-                cluster.name
-            ),
+            project_path: format!("projects/{namespace}/{project_name}"),
             cluster,
         }
     }
@@ -88,7 +100,7 @@ impl MetabolicCluster {
     /// Lists the cluster's nodes, each with the model instances placed on its cards.
     pub fn nodes(&self) -> Result<Vec<MetabolicNodeResponse>, ClientError> {
         self.transport
-            .get_json(format!("{}/nodes", self.path))
+            .get_json(self.route("nodes"))
             .map(|list: MetabolicNodeListResponse| list.nodes)
     }
 
@@ -99,7 +111,7 @@ impl MetabolicCluster {
         node_name: &str,
     ) -> Result<IssuedMetabolicNodeEnrollmentTokenResponse, ClientError> {
         self.transport.post_json(
-            format!("{}/node-enrollment-tokens", self.path),
+            self.route("node-enrollment-tokens"),
             Some(IssueEnrollmentTokenRequest { node_name }),
         )
     }
@@ -112,7 +124,7 @@ impl MetabolicCluster {
             name: &'a str,
         }
         self.transport.put(
-            format!("{}/nodes/{node_id}/name", self.path),
+            self.route(format_args!("nodes/{node_id}/name")),
             Some(Rename { name }),
         )
     }
@@ -121,7 +133,7 @@ impl MetabolicCluster {
     /// replies it is writing.
     pub fn revoke_node(&self, node_id: &str) -> Result<(), ClientError> {
         self.transport
-            .delete(format!("{}/nodes/{node_id}", self.path))
+            .delete(self.route(format_args!("nodes/{node_id}")))
     }
 
     /// Asks the node with id `node_id` to move to the newest release published for its
@@ -158,21 +170,21 @@ impl MetabolicCluster {
         changes: serde_json::Value,
     ) -> Result<Vec<MetabolicNodeResponse>, ClientError> {
         self.transport
-            .patch_json(format!("{}/nodes", self.path), Some(changes))
+            .patch_json(self.route("nodes"), Some(changes))
             .map(|list: MetabolicNodeListResponse| list.nodes)
     }
 
     /// Lists the cluster's programs, oldest first.
     pub fn programs(&self) -> Result<Vec<MetabolicProgramResponse>, ClientError> {
         self.transport
-            .get_json(format!("{}/programs", self.path))
+            .get_json(self.route("programs"))
             .map(|list: MetabolicProgramListResponse| list.programs)
     }
 
     /// Lists the cluster's keys, revoked and expired ones included, without their secrets.
     pub fn keys(&self) -> Result<Vec<MetabolicClusterKeyResponse>, ClientError> {
         self.transport
-            .get_json(format!("{}/keys", self.path))
+            .get_json(self.route("keys"))
             .map(|list: KeyListResponse| list.keys)
     }
 
@@ -187,7 +199,7 @@ impl MetabolicCluster {
         expires_at: Option<&str>,
     ) -> Result<MintedMetabolicClusterKeyResponse, ClientError> {
         self.transport.post_json(
-            format!("{}/keys", self.path),
+            self.route("keys"),
             Some(MintKeyRequest { name, expires_at }),
         )
     }
@@ -195,7 +207,7 @@ impl MetabolicCluster {
     /// Revokes the key with id `key_id`, so that the cluster refuses it from then on.
     pub fn revoke_key(&self, key_id: &str) -> Result<(), ClientError> {
         self.transport
-            .delete(format!("{}/keys/{key_id}", self.path))
+            .delete(self.route(format_args!("keys/{key_id}")))
     }
 
     /// Orders a bench of the node with id `node_id`: the node lets its replies in progress end,
@@ -205,8 +217,10 @@ impl MetabolicCluster {
     /// The Tracel Console refuses a node that was revoked, that is not connected, or that
     /// already has a bench under way.
     pub fn start_bench(&self, node_id: &str) -> Result<MetabolicNodeBenchResponse, ClientError> {
-        self.transport
-            .post_json(format!("{}/nodes/{node_id}/benches", self.path), None::<()>)
+        self.transport.post_json(
+            self.route(format_args!("nodes/{node_id}/benches")),
+            None::<()>,
+        )
     }
 
     /// Lists a page of the cluster's benches, newest first, without their reports. `page` is
@@ -215,7 +229,7 @@ impl MetabolicCluster {
         &self,
         page: PageRequest,
     ) -> Result<PageResponse<MetabolicListedNodeBenchResponse>, ClientError> {
-        let mut url = self.transport.join(&format!("{}/benches", self.path));
+        let mut url = self.transport.join(&self.route("benches"));
         append_page(page, &mut url);
 
         self.transport.get_json(url)
@@ -227,6 +241,66 @@ impl MetabolicCluster {
         bench_id: &str,
     ) -> Result<MetabolicNodeBenchWithReportResponse, ClientError> {
         self.transport
-            .get_json(format!("{}/benches/{bench_id}", self.path))
+            .get_json(self.route(format_args!("benches/{bench_id}")))
     }
+
+    /// Reads a page of the cluster's log, newest line first. The page is empty when the
+    /// cluster has no log: no node has written to it yet, since the Tracel Console makes the
+    /// log when a node first writes, or the Tracel Console has the logs of the organization
+    /// turned off.
+    pub fn logs(&self, query: &MetabolicLogQuery) -> Result<MetabolicLogPageResponse, ClientError> {
+        let Some(group) = self.inference_group()? else {
+            return Ok(MetabolicLogPageResponse::empty());
+        };
+        self.transport.post_json(
+            format!("{}/inference-groups/{group}/logs/query", self.project_path),
+            Some(query),
+        )
+    }
+
+    /// Lists the tunings that a load of the cluster's programs built, newest first. Each is
+    /// kept for the whole organization, so the clusters of an organization share them.
+    pub fn tunings(&self) -> Result<Vec<MetabolicTuningResponse>, ClientError> {
+        self.transport
+            .get_json(self.route("tuned-programs"))
+            .map(|list: TuningListResponse| list.tuned_programs)
+    }
+
+    /// Downloads the tunes of the tuning with id `tuning_id`: the SQLite database of cubecl's
+    /// tunes.
+    pub fn download_tuning(&self, tuning_id: Uuid) -> Result<Vec<u8>, ClientError> {
+        self.transport
+            .get_bytes(self.route(format_args!("tuned-programs/{tuning_id}/tunes")))
+    }
+
+    /// Deletes the tuning with id `tuning_id` for every cluster of the organization. A node
+    /// that still holds its tunes sends them again after its next load.
+    pub fn delete_tuning(&self, tuning_id: Uuid) -> Result<(), ClientError> {
+        self.transport
+            .delete(self.route(format_args!("tuned-programs/{tuning_id}")))
+    }
+
+    fn route(&self, tail: impl Display) -> String {
+        format!(
+            "{}/metabolic-clusters/{}/{tail}",
+            self.project_path, self.cluster.name
+        )
+    }
+
+    /// The group the cluster's log is kept in. The handle read the cluster before a node may
+    /// have written to it, so a cluster found without a group is read again.
+    fn inference_group(&self) -> Result<Option<String>, ClientError> {
+        match &self.cluster.inference_group {
+            Some(group) => Ok(Some(group.clone())),
+            None => Ok(read_cluster(&self.transport, &self.project_path)?
+                .and_then(|cluster| cluster.inference_group)),
+        }
+    }
+}
+
+fn read_cluster(
+    transport: &ApiTransport,
+    project_path: &str,
+) -> Result<Option<MetabolicClusterResponse>, ClientError> {
+    transport.get_json(format!("{project_path}/metabolic-cluster"))
 }

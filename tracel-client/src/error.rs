@@ -38,6 +38,7 @@ pub enum ApiErrorCode {
     InvalidMetabolicNodeName,
     MetabolicNodeNameTaken,
     MetabolicNodeBench,
+    MetabolicTunedProgram,
     JobLog,
     Unauthenticated,
     CredentialNotAllowed,

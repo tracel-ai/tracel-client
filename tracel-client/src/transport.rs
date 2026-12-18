@@ -1,8 +1,12 @@
+#[cfg(feature = "console")]
+use std::io::Read;
 use std::sync::Arc;
 use std::time::Duration;
 
 use reqwest::Url;
 use reqwest::header::{AUTHORIZATION, HeaderValue, USER_AGENT};
+#[cfg(feature = "console")]
+use reqwest::header::{CONTENT_ENCODING, HeaderMap};
 use rustls::ClientConfig;
 
 #[cfg(feature = "console")]
@@ -176,6 +180,19 @@ impl ApiTransport {
         let response = self.req(reqwest::Method::GET, path, None::<serde_json::Value>)?;
         let bytes = response.bytes()?;
         Ok(serde_json::from_slice::<R>(&bytes)?)
+    }
+
+    /// The body of a GET, un-gzipped when the server gzipped it: the HTTP client does not decode
+    /// on its own.
+    #[cfg(feature = "console")]
+    pub fn get_bytes(&self, path: impl AsRef<str>) -> Result<Vec<u8>, ClientError> {
+        let response = self.req(reqwest::Method::GET, path, None::<serde_json::Value>)?;
+        let gzipped = is_gzipped(response.headers());
+        let body = response.bytes()?;
+        match gzipped {
+            true => gunzip(&body),
+            false => Ok(body.to_vec()),
+        }
     }
 
     pub fn get(&self, path: impl AsRef<str>) -> Result<(), ClientError> {
@@ -380,6 +397,22 @@ impl ResponseExt for reqwest::blocking::Response {
     }
 }
 
+#[cfg(feature = "console")]
+fn is_gzipped(headers: &HeaderMap) -> bool {
+    headers
+        .get(CONTENT_ENCODING)
+        .is_some_and(|encoding| encoding.as_bytes().eq_ignore_ascii_case(b"gzip"))
+}
+
+#[cfg(feature = "console")]
+fn gunzip(body: &[u8]) -> Result<Vec<u8>, ClientError> {
+    let mut unzipped = Vec::new();
+    flate2::read::GzDecoder::new(body)
+        .read_to_end(&mut unzipped)
+        .map_err(|error| ClientError::UnknownError(format!("Can't unzip the response: {error}")))?;
+    Ok(unzipped)
+}
+
 /// Offers HTTP/2 then HTTP/1.1, as the TLS config reqwest builds by default does.
 fn offering_http2(mut tls: ClientConfig) -> ClientConfig {
     tls.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
@@ -389,6 +422,29 @@ fn offering_http2(mut tls: ClientConfig) -> ClientConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "console")]
+    #[test]
+    fn given_no_content_encoding_when_reading_a_body_then_it_is_not_gzipped() {
+        assert!(!is_gzipped(&HeaderMap::new()));
+    }
+
+    #[cfg(feature = "console")]
+    #[test]
+    fn given_an_upper_case_gzip_encoding_when_reading_a_body_then_it_is_gzipped() {
+        let mut headers = HeaderMap::new();
+        headers.insert(CONTENT_ENCODING, HeaderValue::from_static("GZIP"));
+
+        assert!(is_gzipped(&headers));
+    }
+
+    #[cfg(feature = "console")]
+    #[test]
+    fn given_a_corrupt_gzip_body_when_unzipping_it_then_it_is_an_error() {
+        let result = gunzip(b"not gzip at all");
+
+        assert!(matches!(result, Err(ClientError::UnknownError(_))));
+    }
 
     #[test]
     fn tls_config_runs_on_ring_and_offers_http2() {
