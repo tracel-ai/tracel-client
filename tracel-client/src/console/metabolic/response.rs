@@ -6,6 +6,9 @@ use serde_with::{DeserializeFromStr, SerializeDisplay};
 pub struct MetabolicClusterResponse {
     pub name: String,
     pub url: String,
+    /// The group the cluster's log is kept in. The Tracel Console makes it when the first node
+    /// writes to it, so a cluster that no node has written to has none.
+    pub inference_group: Option<String>,
 }
 
 /// A machine of a Metabolic cluster.

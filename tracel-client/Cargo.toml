@@ -12,11 +12,12 @@ readme.workspace = true
 
 [features]
 default = ["console"]
-console = []
+console = ["dep:flate2"]
 station = []
 
 [dependencies]
 reqwest.workspace = true
+flate2 = { workspace = true, optional = true }
 serde.workspace = true
 serde_with.workspace = true
 uuid.workspace = true

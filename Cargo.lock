@@ -1924,6 +1924,7 @@ name = "tracel-client"
 version = "0.28.0"
 dependencies = [
  "directories",
+ "flate2",
  "reqwest",
  "rustls",
  "rustls-native-certs",

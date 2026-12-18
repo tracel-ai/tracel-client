@@ -3,12 +3,13 @@ use serde_json::json;
 
 use super::{
     IssuedMetabolicNodeEnrollmentTokenResponse, MetabolicClusterKeyResponse,
-    MetabolicListedNodeBenchResponse, MetabolicNodeBenchResponse,
-    MetabolicNodeBenchWithReportResponse, MetabolicNodeResponse, MetabolicProgramResponse,
-    MintedMetabolicClusterKeyResponse,
+    MetabolicListedNodeBenchResponse, MetabolicLogPageResponse, MetabolicLogQuery,
+    MetabolicNodeBenchResponse, MetabolicNodeBenchWithReportResponse, MetabolicNodeResponse,
+    MetabolicProgramResponse, MetabolicTuningResponse, MintedMetabolicClusterKeyResponse,
     enrollment_token::IssueEnrollmentTokenRequest,
     key::{KeyListResponse, MintKeyRequest},
     response::{MetabolicClusterResponse, MetabolicNodeListResponse, MetabolicProgramListResponse},
+    tuning::{TuningListResponse, tunes_of},
 };
 use crate::{
     ClientError,
@@ -21,6 +22,7 @@ use crate::{
 #[derive(Clone, Debug)]
 pub struct MetabolicCluster {
     transport: ApiTransport,
+    project_path: String,
     path: String,
     cluster: MetabolicClusterResponse,
 }
@@ -68,6 +70,7 @@ impl MetabolicCluster {
     ) -> Self {
         Self {
             transport: client.transport.clone(),
+            project_path: format!("projects/{namespace}/{project_name}"),
             path: format!(
                 "projects/{namespace}/{project_name}/metabolic-clusters/{}",
                 cluster.name
@@ -228,5 +231,49 @@ impl MetabolicCluster {
     ) -> Result<MetabolicNodeBenchWithReportResponse, ClientError> {
         self.transport
             .get_json(format!("{}/benches/{bench_id}", self.path))
+    }
+
+    /// Reads a page of the cluster's log, newest line first, or `None` when the cluster has no
+    /// log yet. The Tracel Console makes the log when a node first writes to it, so a cluster
+    /// found before that stays without one.
+    pub fn logs(
+        &self,
+        query: &MetabolicLogQuery,
+    ) -> Result<Option<MetabolicLogPageResponse>, ClientError> {
+        let Some(group) = &self.cluster.inference_group else {
+            return Ok(None);
+        };
+        self.transport
+            .post_json(
+                format!("{}/inference-groups/{group}/logs/query", self.project_path),
+                Some(query.request()),
+            )
+            .map(Some)
+    }
+
+    /// Lists the tunings that a load of the cluster's programs built, newest first. Each is
+    /// kept for the whole organization, so the clusters of an organization share them.
+    pub fn tunings(&self) -> Result<Vec<MetabolicTuningResponse>, ClientError> {
+        self.transport
+            .get_json(format!("{}/tuned-programs", self.path))
+            .map(|list: TuningListResponse| list.tuned_programs)
+    }
+
+    /// Downloads the tunes of the tuning with id `tuning_id`: the SQLite database of cubecl's
+    /// tunes.
+    pub fn download_tuning(&self, tuning_id: &str) -> Result<Vec<u8>, ClientError> {
+        let response = self.transport.req(
+            reqwest::Method::GET,
+            format!("{}/tuned-programs/{tuning_id}/tunes", self.path),
+            None::<()>,
+        )?;
+        tunes_of(response)
+    }
+
+    /// Deletes the tuning with id `tuning_id` for every cluster of the organization. A node
+    /// that still holds its tunes sends them again after its next load.
+    pub fn delete_tuning(&self, tuning_id: &str) -> Result<(), ClientError> {
+        self.transport
+            .delete(format!("{}/tuned-programs/{tuning_id}", self.path))
     }
 }
