@@ -1,65 +1,42 @@
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 use serde_json::Value;
 use serde_with::{DeserializeFromStr, SerializeDisplay};
 
+use crate::console::experiment::request::MetadataFilterRequest;
+
+/// The label a line carries the name of its node under.
+const NODE_LABEL: &str = "node";
+
 /// What to ask of a cluster's log: the lines of a time range, newest first, a page at a time.
-#[derive(Clone, Debug)]
+/// It is the body of the Tracel Console's log query, with the node as a name instead of a
+/// label filter.
+#[derive(Serialize, Clone, Debug)]
 pub struct MetabolicLogQuery {
     /// The start of the range, as RFC 3339. The range includes it.
     pub from: String,
     /// The end of the range, as RFC 3339. The range includes it.
     pub to: String,
-    /// The most lines the page holds.
+    /// The most lines the page holds, at least 1: the Tracel Console answers a page of none
+    /// with more lines to come, at the same offset, however often it is asked.
     pub limit: u32,
     /// How many lines come before the page, newest first.
     pub offset: u32,
     /// Only the lines of the node with this name.
+    #[serde(rename = "metadata_filters", serialize_with = "serialize_node")]
     pub node: Option<String>,
-    /// Only the lines of the program with this name.
-    pub program: Option<String>,
 }
 
-/// The label a line carries the name of its node under.
-const NODE_LABEL: &str = "node";
-
-/// The label a line carries the name of its program under, or the id of its instance once
-/// the program is gone.
-const PROGRAM_LABEL: &str = "instance";
-
-#[derive(Serialize)]
-pub(super) struct LogQueryRequest<'a> {
-    from: &'a str,
-    to: &'a str,
-    limit: u32,
-    offset: u32,
-    metadata_filters: Vec<MetadataFilter<'a>>,
+fn serialize_node<S: Serializer>(node: &Option<String>, serializer: S) -> Result<S::Ok, S::Error> {
+    node_filters(node.as_deref()).serialize(serializer)
 }
 
-#[derive(Serialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-enum MetadataFilter<'a> {
-    Equals { key: &'static str, value: &'a str },
-}
-
-impl MetabolicLogQuery {
-    pub(super) fn request(&self) -> LogQueryRequest<'_> {
-        let labelled = [(NODE_LABEL, &self.node), (PROGRAM_LABEL, &self.program)];
-        LogQueryRequest {
-            from: &self.from,
-            to: &self.to,
-            limit: self.limit,
-            offset: self.offset,
-            metadata_filters: labelled
-                .into_iter()
-                .filter_map(|(key, value)| {
-                    Some(MetadataFilter::Equals {
-                        key,
-                        value: value.as_deref()?,
-                    })
-                })
-                .collect(),
-        }
-    }
+fn node_filters(node: Option<&str>) -> Vec<MetadataFilterRequest> {
+    node.map(|name| MetadataFilterRequest::Equals {
+        key: NODE_LABEL.to_string(),
+        value: name.to_string(),
+    })
+    .into_iter()
+    .collect()
 }
 
 /// A page of a cluster's log, newest line first.
@@ -70,6 +47,17 @@ pub struct MetabolicLogPageResponse {
     pub has_more: bool,
     /// The offset of the page of those older lines.
     pub next_cursor: Option<u32>,
+}
+
+impl MetabolicLogPageResponse {
+    /// A page that holds no line and has none after it.
+    pub fn empty() -> Self {
+        Self {
+            items: Vec::new(),
+            has_more: false,
+            next_cursor: None,
+        }
+    }
 }
 
 /// A line of a cluster's log: an event of a node or a program, a request that did not finish,
@@ -89,12 +77,6 @@ impl MetabolicLogLineResponse {
     /// The name of the node the line is about.
     pub fn node(&self) -> Option<&str> {
         self.metadata.get(NODE_LABEL)?.as_str()
-    }
-
-    /// The name of the program the line is about, or the id of its instance once the program
-    /// is gone.
-    pub fn program(&self) -> Option<&str> {
-        self.metadata.get(PROGRAM_LABEL)?.as_str()
     }
 }
 
@@ -122,33 +104,20 @@ pub enum MetabolicLogLevel {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
 
-    fn query(node: Option<&str>, program: Option<&str>) -> MetabolicLogQuery {
-        MetabolicLogQuery {
-            from: "2026-12-10T10:00:00Z".into(),
-            to: "2026-12-10T11:00:00Z".into(),
-            limit: 100,
-            offset: 0,
-            node: node.map(String::from),
-            program: program.map(String::from),
-        }
+    #[test]
+    fn given_a_node_when_filtering_lines_then_they_must_carry_its_name_under_the_node_label() {
+        let filters = node_filters(Some("gpu-2"));
+
+        assert!(matches!(
+            filters.as_slice(),
+            [MetadataFilterRequest::Equals { key, value }] if key == "node" && value == "gpu-2"
+        ));
     }
 
     #[test]
-    fn given_a_node_and_a_program_when_asking_for_lines_then_each_is_an_equality_on_its_label() {
-        let query = query(Some("gpu-2"), Some("support"));
-
-        let body = serde_json::to_value(query.request()).unwrap();
-
-        assert_eq!(
-            body["metadata_filters"],
-            json!([
-                { "type": "equals", "key": "node", "value": "gpu-2" },
-                { "type": "equals", "key": "instance", "value": "support" },
-            ])
-        );
+    fn given_no_node_when_filtering_lines_then_none_is_filtered_out() {
+        assert!(node_filters(None).is_empty());
     }
 }
