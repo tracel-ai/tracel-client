@@ -3,7 +3,8 @@ mod cluster;
 mod enrollment_token;
 mod key;
 mod log;
-mod response;
+mod node;
+mod program;
 mod tuning;
 
 pub use bench::{
@@ -18,11 +19,11 @@ pub use key::{ClusterKeySecret, MetabolicClusterKeyResponse, MintedMetabolicClus
 pub use log::{
     MetabolicLogLevel, MetabolicLogLineResponse, MetabolicLogPageResponse, MetabolicLogQuery,
 };
-pub use response::{
+pub use node::{
     CardBackendResponse, CardResponse, ComputeGroupResponse, FailedUpgradeResponse,
     GroupDeviceResponse, InstanceLoadResponse, InstancePhase, LendingPhase, LoadStart,
-    MetabolicNodeResponse, MetabolicProgramResponse, NodeFactsResponse, NodeLendingResponse,
-    NodeStatus, NodeUpgradeResponse, ProgramInstanceResponse, RequestedUpgradeResponse,
-    ServedModelVersionResponse, UpgradePhase,
+    MetabolicNodeResponse, NodeFactsResponse, NodeLendingResponse, NodeStatus, NodeUpgradeResponse,
+    ProgramInstanceResponse, RequestedUpgradeResponse, UpgradePhase,
 };
+pub use program::{MetabolicProgramResponse, ServedModelVersionResponse};
 pub use tuning::{MetabolicTuningResponse, TuningInstanceResponse};

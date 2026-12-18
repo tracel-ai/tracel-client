@@ -1,6 +1,6 @@
 use std::fmt::Display;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -11,7 +11,8 @@ use super::{
     MetabolicProgramResponse, MetabolicTuningResponse, MintedMetabolicClusterKeyResponse,
     enrollment_token::IssueEnrollmentTokenRequest,
     key::{KeyListResponse, MintKeyRequest},
-    response::{MetabolicClusterResponse, MetabolicNodeListResponse, MetabolicProgramListResponse},
+    node::MetabolicNodeListResponse,
+    program::MetabolicProgramListResponse,
     tuning::TuningListResponse,
 };
 use crate::{
@@ -19,6 +20,15 @@ use crate::{
     console::{Client, PageRequest, PageResponse, page::append_page},
     transport::ApiTransport,
 };
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct MetabolicClusterResponse {
+    pub name: String,
+    pub url: String,
+    /// The group the cluster's log is kept in. The Tracel Console makes it when the first node
+    /// writes to it, so a cluster that no node has written to has none.
+    pub inference_group: Option<String>,
+}
 
 /// A project's Metabolic cluster, found once with [`Client::metabolic_cluster`], through which
 /// its nodes, programs, keys, benches, log and tunings are read and changed.
