@@ -7,8 +7,9 @@ use uuid::Uuid;
 use super::{
     IssuedMetabolicNodeEnrollmentTokenResponse, MetabolicClusterKeyResponse,
     MetabolicListedNodeBenchResponse, MetabolicLogPageResponse, MetabolicLogQuery,
-    MetabolicNodeBenchResponse, MetabolicNodeBenchWithReportResponse, MetabolicNodeResponse,
-    MetabolicProgramResponse, MetabolicTuningResponse, MintedMetabolicClusterKeyResponse,
+    MetabolicNodeBenchResponse, MetabolicNodeBenchWithReportResponse,
+    MetabolicNodeEnrollmentTokenResponse, MetabolicNodeResponse, MetabolicProgramResponse,
+    MetabolicTuningResponse, MintedMetabolicClusterKeyResponse,
     enrollment_token::IssueEnrollmentTokenRequest,
     key::{KeyListResponse, MintKeyRequest},
     node::MetabolicNodeListResponse,
@@ -114,6 +115,16 @@ impl MetabolicCluster {
             self.route("node-enrollment-tokens"),
             Some(IssueEnrollmentTokenRequest { node_name }),
         )
+    }
+
+    /// Reads the enrollment token with id `token_id`: whether a machine redeemed it, and the
+    /// node that machine became.
+    pub fn node_enrollment_token(
+        &self,
+        token_id: &str,
+    ) -> Result<MetabolicNodeEnrollmentTokenResponse, ClientError> {
+        self.transport
+            .get_json(self.route(format_args!("node-enrollment-tokens/{token_id}")))
     }
 
     /// Renames the node with id `node_id`. No other node that has not been revoked may hold

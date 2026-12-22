@@ -14,7 +14,10 @@ pub use bench::{
     MetabolicNodeBenchWithReportResponse,
 };
 pub use cluster::MetabolicCluster;
-pub use enrollment_token::{EnrollmentTokenSecret, IssuedMetabolicNodeEnrollmentTokenResponse};
+pub use enrollment_token::{
+    EnrollmentTokenSecret, EnrollmentTokenStatus, IssuedMetabolicNodeEnrollmentTokenResponse,
+    MetabolicNodeEnrollmentTokenResponse,
+};
 pub use key::{ClusterKeySecret, MetabolicClusterKeyResponse, MintedMetabolicClusterKeyResponse};
 pub use log::{
     MetabolicLogLevel, MetabolicLogLineResponse, MetabolicLogPageResponse, MetabolicLogQuery,
