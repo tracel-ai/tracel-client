@@ -1,6 +1,7 @@
 use std::fmt::{Debug, Formatter};
 
 use serde::{Deserialize, Serialize};
+use serde_with::{DeserializeFromStr, SerializeDisplay};
 
 /// A token that lets one machine join a cluster as a node, as it is issued: its secret is
 /// shown only here.
@@ -12,6 +13,42 @@ pub struct IssuedMetabolicNodeEnrollmentTokenResponse {
     /// When the token stops being accepted, as RFC 3339.
     pub expires_at: String,
     pub secret: EnrollmentTokenSecret,
+}
+
+/// An enrollment token as it stands, without its secret.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct MetabolicNodeEnrollmentTokenResponse {
+    pub id: String,
+    /// The name the node has, or will have once the machine enrolls.
+    pub node_name: String,
+    pub status: EnrollmentTokenStatus,
+    /// The node the machine became, once it redeemed the token.
+    pub node_id: Option<String>,
+    /// When the token stops being accepted, as RFC 3339.
+    pub expires_at: String,
+}
+
+#[derive(
+    Clone,
+    Debug,
+    PartialEq,
+    Eq,
+    strum::Display,
+    strum::EnumString,
+    SerializeDisplay,
+    DeserializeFromStr,
+)]
+#[strum(serialize_all = "snake_case")]
+pub enum EnrollmentTokenStatus {
+    /// No machine has redeemed the token yet.
+    Pending,
+    Expired,
+    Cancelled,
+    /// A machine redeemed the token, and is a node of the cluster.
+    Redeemed,
+    /// A status this client does not know, as the server wrote it.
+    #[strum(default)]
+    Unknown(String),
 }
 
 /// The secret of an enrollment token, which a machine gives to `metabolic-node enroll`. It
