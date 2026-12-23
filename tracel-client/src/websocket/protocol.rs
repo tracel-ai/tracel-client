@@ -50,6 +50,14 @@ pub enum ActivityEventRequest {
 }
 
 #[derive(Debug, Serialize)]
+pub struct TimedActivityEvent {
+    #[serde(flatten)]
+    pub event: ActivityEventRequest,
+    /// When the event happened, as RFC 3339.
+    pub timestamp: String,
+}
+
+#[derive(Debug, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum InputUsed {
     Artifact { artifact_id: String },
@@ -185,7 +193,7 @@ pub enum ExperimentMessage {
         value: serde_json::Value,
     },
     InputUsed(InputUsed),
-    Activity(ActivityEventRequest),
+    Activity(TimedActivityEvent),
     Error(String),
     ExperimentComplete(ExperimentCompletion),
 }
