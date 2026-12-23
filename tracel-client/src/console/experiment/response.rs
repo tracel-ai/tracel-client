@@ -1,8 +1,10 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use serde_with::{DeserializeFromStr, SerializeDisplay};
+
+use crate::metric::{MetricGoal, NonFiniteAsText};
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
 pub struct ExperimentResponse {
@@ -93,6 +95,119 @@ pub struct MetricSummaryGroupResponse {
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct MetricSummaryResponse {
     pub groups: Vec<MetricSummaryGroupResponse>,
+}
+
+/// What the metrics of an experiment are, and where each of their series stands.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct MetricOverviewResponse {
+    pub definitions: Vec<MetricDefinitionResponse>,
+    pub series: Vec<SeriesOverviewResponse>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct MetricDefinitionResponse {
+    pub name: String,
+    pub description: Option<String>,
+    pub unit: Option<String>,
+    pub goal: Option<MetricGoal>,
+    /// Whether other metrics can be charted against this one, such as an epoch.
+    pub axis: bool,
+}
+
+/// What identifies a series within its experiment.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct SeriesKeyResponse {
+    pub name: String,
+    pub labels: BTreeMap<String, String>,
+    pub activity: Option<u64>,
+}
+
+#[serde_with::serde_as]
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct SeriesOverviewResponse {
+    #[serde(flatten)]
+    pub key: SeriesKeyResponse,
+    /// The value set for the series itself, or else its last one.
+    #[serde_as(as = "Option<NonFiniteAsText>")]
+    pub value: Option<f64>,
+    /// `None` when the metric has no goal.
+    pub best: Option<ObservationResponse>,
+    /// `None` when the series has no points.
+    pub statistics: Option<SeriesStatisticsResponse>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct SeriesStatisticsResponse {
+    pub points: u64,
+    pub non_finite_points: u64,
+    pub first: ObservationResponse,
+    pub last: ObservationResponse,
+    /// The lowest finite value.
+    pub lowest: Option<ObservationResponse>,
+    /// The highest finite value.
+    pub highest: Option<ObservationResponse>,
+}
+
+#[serde_with::serde_as]
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct ObservationResponse {
+    pub step: u64,
+    #[serde_as(as = "NonFiniteAsText")]
+    pub value: f64,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct MetricBucketsResponse {
+    pub series: Vec<SeriesBucketsResponse>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct SeriesBucketsResponse {
+    #[serde(flatten)]
+    pub key: SeriesKeyResponse,
+    pub buckets: Vec<MetricBucketResponse>,
+}
+
+/// The points of a series between two steps, summed up for a chart.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct MetricBucketResponse {
+    pub first_step: u64,
+    pub last_step: u64,
+    pub last_time_ms: Option<i64>,
+    pub points: u64,
+    /// `None` when no value of the bucket is finite.
+    pub finite: Option<FiniteValuesResponse>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct FiniteValuesResponse {
+    pub points: u64,
+    pub lowest: f64,
+    pub highest: f64,
+    pub average: f64,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct MetricPointsResponse {
+    pub series: Vec<SeriesPointsResponse>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct SeriesPointsResponse {
+    #[serde(flatten)]
+    pub key: SeriesKeyResponse,
+    pub points: Vec<MetricPointResponse>,
+    /// Whether the range holds more points after these.
+    pub has_more: bool,
+}
+
+#[serde_with::serde_as]
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct MetricPointResponse {
+    pub step: u64,
+    pub time_ms: Option<i64>,
+    #[serde_as(as = "NonFiniteAsText")]
+    pub value: f64,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

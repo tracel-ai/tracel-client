@@ -4,6 +4,7 @@ compile_error!("tracel-client requires at least one of the `console` or `station
 pub mod error;
 pub mod websocket;
 
+mod metric;
 mod tls;
 mod transport;
 mod user_agent;
@@ -14,6 +15,7 @@ pub mod console;
 pub mod station;
 
 pub use error::{ApiErrorCode, ClientError};
+pub use metric::MetricGoal;
 pub use reqwest::Url;
 pub use user_agent::{InvalidUserAgent, UserAgent};
 pub use websocket::WebSocketClient;

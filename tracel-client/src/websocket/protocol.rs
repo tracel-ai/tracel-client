@@ -1,4 +1,8 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
+
+use crate::metric::{MetricGoal, NonFiniteAsText};
 
 #[derive(Debug, Serialize)]
 pub struct ActivityMeterRequest {
@@ -46,6 +50,14 @@ pub enum ActivityEventRequest {
 }
 
 #[derive(Debug, Serialize)]
+pub struct TimedActivityEvent {
+    #[serde(flatten)]
+    pub event: ActivityEventRequest,
+    /// When the event happened, as RFC 3339.
+    pub timestamp: String,
+}
+
+#[derive(Debug, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum InputUsed {
     Artifact { artifact_id: String },
@@ -62,6 +74,44 @@ pub enum ExperimentCompletion {
 #[derive(Debug, Serialize)]
 pub struct MetricLog {
     pub name: String,
+    pub value: f64,
+}
+
+/// What a metric is, whatever the labels and activity of its values. A later definition of the
+/// same name replaces the whole of the earlier one.
+#[derive(Debug, Serialize)]
+pub struct MetricDefinition {
+    pub name: String,
+    pub description: Option<String>,
+    pub unit: Option<String>,
+    pub goal: Option<MetricGoal>,
+    /// Whether other metrics can be charted against this one, such as an epoch.
+    pub axis: bool,
+}
+
+/// Values logged at one step. A later value of the same series at the same step replaces it.
+#[derive(Debug, Serialize)]
+pub struct MetricPoints {
+    pub step: u64,
+    #[serde(flatten)]
+    pub values: MetricValues,
+}
+
+/// Values logged together. The name, the labels and the activity identify the series of each.
+#[derive(Debug, Serialize)]
+pub struct MetricValues {
+    /// When the values were logged, in Unix milliseconds.
+    pub time_ms: i64,
+    pub labels: BTreeMap<String, String>,
+    pub activity: Option<u64>,
+    pub values: Vec<NamedMetricValue>,
+}
+
+#[serde_with::serde_as]
+#[derive(Debug, Serialize)]
+pub struct NamedMetricValue {
+    pub name: String,
+    #[serde_as(as = "NonFiniteAsText")]
     pub value: f64,
 }
 
@@ -122,6 +172,16 @@ pub enum ExperimentMessage {
         #[serde(default)]
         activity: Option<u64>,
     },
+    MetricDefinitions {
+        definitions: Vec<MetricDefinition>,
+    },
+    Metrics {
+        records: Vec<MetricPoints>,
+    },
+    /// Values with no step, such as a final score. The last one of a series wins.
+    Scalars {
+        records: Vec<MetricValues>,
+    },
     LogEntries(Vec<LogEntry>),
     Arguments(serde_json::Value),
     Config {
@@ -133,7 +193,7 @@ pub enum ExperimentMessage {
         value: serde_json::Value,
     },
     InputUsed(InputUsed),
-    Activity(ActivityEventRequest),
+    Activity(TimedActivityEvent),
     Error(String),
     ExperimentComplete(ExperimentCompletion),
 }

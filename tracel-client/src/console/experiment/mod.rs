@@ -14,11 +14,12 @@ use crate::{
         body::CreateExperimentSchema,
         request::{
             ExperimentLogQueryRequest, ListExperimentsQuery, MetricAggregatedQuery,
-            MetricSummaryQuery,
+            MetricBucketsQuery, MetricPointsQuery, MetricSummaryQuery,
         },
         response::{
             ActivityTreeResponse, ExperimentDetailsResponse, ExperimentLogQueryResponse,
-            ExperimentResponse, MetricMetadataResponse, MetricResponse, MetricSummaryResponse,
+            ExperimentResponse, MetricBucketsResponse, MetricMetadataResponse,
+            MetricOverviewResponse, MetricPointsResponse, MetricResponse, MetricSummaryResponse,
         },
     },
     console::{Client, PageResponse, page::append_page},
@@ -106,6 +107,50 @@ impl Client {
         url.query_pairs_mut().append_pair("metric", &query.metric);
 
         self.transport.get_optional_json(url)
+    }
+
+    /// Get the definition of each metric and the state of each of its series.
+    pub fn get_metric_overview(
+        &self,
+        owner_name: &str,
+        project_name: &str,
+        exp_num: i32,
+    ) -> Result<MetricOverviewResponse, ClientError> {
+        self.transport.get_json(format!(
+            "projects/{owner_name}/{project_name}/experiments/{exp_num}/metrics/overview"
+        ))
+    }
+
+    /// Get every series of a metric as the buckets of a chart.
+    pub fn get_metric_buckets(
+        &self,
+        owner_name: &str,
+        project_name: &str,
+        exp_num: i32,
+        query: MetricBucketsQuery,
+    ) -> Result<MetricBucketsResponse, ClientError> {
+        let mut url = self.transport.join(&format!(
+            "projects/{owner_name}/{project_name}/experiments/{exp_num}/metrics/buckets"
+        ));
+        append_buckets_query(&query, &mut url);
+
+        self.transport.get_json(url)
+    }
+
+    /// Get the first points of every series of a metric, as they were logged.
+    pub fn get_metric_points(
+        &self,
+        owner_name: &str,
+        project_name: &str,
+        exp_num: i32,
+        query: MetricPointsQuery,
+    ) -> Result<MetricPointsResponse, ClientError> {
+        let mut url = self.transport.join(&format!(
+            "projects/{owner_name}/{project_name}/experiments/{exp_num}/metrics/points"
+        ));
+        append_points_query(&query, &mut url);
+
+        self.transport.get_json(url)
     }
 
     /// Get the experiment activity tree using the v1 API.
@@ -214,4 +259,31 @@ fn append_metric_query(query: &MetricAggregatedQuery, url: &mut Url) {
             "downsampling_factor",
             &query.downsampling_factor.to_string(),
         );
+}
+
+fn append_step_range(from: Option<u64>, to: Option<u64>, url: &mut Url) {
+    if let Some(from) = from {
+        url.query_pairs_mut().append_pair("from", &from.to_string());
+    }
+    if let Some(to) = to {
+        url.query_pairs_mut().append_pair("to", &to.to_string());
+    }
+}
+
+fn append_buckets_query(query: &MetricBucketsQuery, url: &mut Url) {
+    url.query_pairs_mut().append_pair("metric", &query.metric);
+    append_step_range(query.from, query.to, url);
+    if let Some(buckets) = query.buckets {
+        url.query_pairs_mut()
+            .append_pair("buckets", &buckets.to_string());
+    }
+}
+
+fn append_points_query(query: &MetricPointsQuery, url: &mut Url) {
+    url.query_pairs_mut().append_pair("metric", &query.metric);
+    append_step_range(query.from, query.to, url);
+    if let Some(limit) = query.limit {
+        url.query_pairs_mut()
+            .append_pair("limit", &limit.to_string());
+    }
 }
