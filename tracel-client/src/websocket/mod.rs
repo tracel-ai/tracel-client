@@ -1,4 +1,9 @@
-use std::{net::TcpStream, thread, time::Duration};
+use std::{
+    io,
+    net::{SocketAddr, TcpStream},
+    thread,
+    time::Duration,
+};
 
 use reqwest::Url;
 use reqwest::header::{AUTHORIZATION, USER_AGENT};
@@ -36,6 +41,10 @@ pub enum WebSocketError {
 
 const DEFAULT_RECONNECT_DELAY: Duration = Duration::from_millis(1000);
 
+/// How long a server may leave a connection, a handshake or a write waiting before it counts as
+/// lost.
+const SERVER_TIMEOUT: Duration = Duration::from_secs(30);
+
 type Socket = WebSocket<MaybeTlsStream<TcpStream>>;
 struct ConnectedSocket {
     socket: Socket,
@@ -64,17 +73,7 @@ impl WebSocketClient {
         url: Url,
         transport: &ApiTransport,
     ) -> Result<(), WebSocketError> {
-        let mut socket = open_socket(&url, transport)?;
-
-        match socket.get_mut() {
-            MaybeTlsStream::Plain(stream) => stream.set_nonblocking(true),
-            MaybeTlsStream::Rustls(stream) => stream.sock.set_nonblocking(true),
-            _ => unimplemented!("Other TLS streams are not supported"),
-        }
-        .map_err(|e| {
-            WebSocketError::ConnectionError(format!("Failed to set non-blocking mode: {e}"))
-        })?;
-
+        let socket = open_socket(&url, transport)?;
         self.state = Some(ConnectedSocket {
             socket,
             url,
@@ -96,8 +95,8 @@ impl WebSocketClient {
         self.connect(url, &transport)
     }
 
-    /// Sends a message over the WebSocket connection. This is a non-blocking call.
-    /// If sending fails, it attempts to reconnect and resend the message.
+    /// Sends a message over the WebSocket connection, waiting for a server that reads slower
+    /// than this sends. If sending fails, it attempts to reconnect and resend the message.
     /// Returns an error if both attempts fail.
     pub fn send<I: Serialize>(&mut self, message: I) -> Result<(), WebSocketError> {
         self.active_socket()?;
@@ -124,8 +123,8 @@ impl WebSocketClient {
 
         match Self::attempt_send(socket, frame.clone()) {
             Ok(_) => Ok(()),
-            Err(_) => {
-                tracing::debug!("WebSocket send failed, attempting to reconnect...");
+            Err(error) => {
+                tracing::debug!(%error, "WebSocket send failed, attempting to reconnect...");
                 thread::sleep(DEFAULT_RECONNECT_DELAY);
                 self.reconnect()?;
 
@@ -143,7 +142,7 @@ impl WebSocketClient {
     pub fn receive<T: DeserializeOwned>(&mut self) -> Result<Option<T>, WebSocketError> {
         let socket = self.active_socket()?;
 
-        match socket.read() {
+        match read_without_waiting(socket) {
             Ok(msg) => match msg {
                 Message::Text(text) => {
                     let deserialized: T = serde_json::from_str(&text)
@@ -182,7 +181,7 @@ impl WebSocketClient {
             .map_err(|e| WebSocketError::SendError(e.to_string()))
     }
 
-    /// Closes the WebSocket connection gracefully. This is a non-blocking call.
+    /// Asks the server to close the connection. This does not wait for its answer.
     pub fn close(&mut self) -> Result<(), WebSocketError> {
         if let Some(connected) = self.state.as_mut() {
             connected.closed_on_purpose = true;
@@ -199,17 +198,10 @@ impl WebSocketClient {
             .is_some_and(|connected| connected.closed_on_purpose)
     }
 
-    /// Waits until the WebSocket connection is fully closed. This is a blocking call that will return once the connection is closed.
+    /// Waits until the server has closed the connection too, which it does once it has read what
+    /// was sent. Returns an error if the server says nothing for 30 seconds.
     pub fn wait_until_closed(&mut self) -> Result<(), WebSocketError> {
         let socket = self.active_socket()?;
-        match socket.get_mut() {
-            MaybeTlsStream::Plain(stream) => stream.set_nonblocking(false),
-            MaybeTlsStream::Rustls(stream) => stream.get_mut().set_nonblocking(false),
-            _ => unimplemented!("Other TLS streams are not supported"),
-        }
-        .map_err(|e| {
-            WebSocketError::ConnectionError(format!("Failed to set blocking mode: {e}"))
-        })?;
         loop {
             match socket.read() {
                 Ok(_) => {}
@@ -238,6 +230,21 @@ impl WebSocketClient {
 impl Drop for WebSocketClient {
     fn drop(&mut self) {
         _ = self.close();
+    }
+}
+
+fn read_without_waiting(socket: &mut Socket) -> Result<Message, tungstenite::Error> {
+    tcp_stream(socket).set_nonblocking(true)?;
+    let read = socket.read();
+    tcp_stream(socket).set_nonblocking(false)?;
+    read
+}
+
+fn tcp_stream(socket: &Socket) -> &TcpStream {
+    match socket.get_ref() {
+        MaybeTlsStream::Plain(stream) => stream,
+        MaybeTlsStream::Rustls(stream) => &stream.sock,
+        _ => unimplemented!("Other TLS streams are not supported"),
     }
 }
 
@@ -276,14 +283,64 @@ fn handshake(
         headers.insert(AUTHORIZATION, value.clone());
     }
 
-    let stream = TcpStream::connect(&*url.socket_addrs(|| None)?)?;
+    let stream = connect_to_any(&url.socket_addrs(|| None)?)?;
     stream.set_nodelay(true)?;
+    stream.set_read_timeout(Some(SERVER_TIMEOUT))?;
+    stream.set_write_timeout(Some(SERVER_TIMEOUT))?;
     let tls = Connector::Rustls(transport.tls().clone());
     match client_tls_with_config(request, stream, None, Some(tls)) {
         Ok((socket, _)) => Ok(socket),
         Err(HandshakeError::Failure(error)) => Err(error),
-        Err(HandshakeError::Interrupted(_)) => {
-            unreachable!("The stream blocks until the handshake is over")
+        Err(HandshakeError::Interrupted(_)) => Err(io::Error::from(io::ErrorKind::TimedOut).into()),
+    }
+}
+
+fn connect_to_any(addresses: &[SocketAddr]) -> io::Result<TcpStream> {
+    let mut refused = io::Error::from(io::ErrorKind::AddrNotAvailable);
+    for address in addresses {
+        match TcpStream::connect_timeout(address, SERVER_TIMEOUT) {
+            Ok(stream) => return Ok(stream),
+            Err(error) => refused = error,
         }
+    }
+    Err(refused)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::net::TcpListener;
+    use std::sync::mpsc::channel;
+
+    use super::*;
+
+    const MESSAGE_LEN: usize = 1024 * 1024;
+    /// More than the buffers between a client and a server hold.
+    const MESSAGES: usize = 64;
+
+    #[test]
+    fn given_a_server_that_stops_reading_for_a_while_when_sending_then_nothing_is_lost() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let (progress, sent) = channel();
+        let client = thread::spawn(move || {
+            let transport = ApiTransport::new(format!("http://{address}").parse().unwrap());
+            let mut client = WebSocketClient::new();
+            client.connect(format!("ws://{address}").parse().unwrap(), &transport)?;
+            for _ in 0..MESSAGES {
+                client.send("m".repeat(MESSAGE_LEN))?;
+                _ = progress.send(());
+            }
+            client.close()
+        });
+        let mut server = tungstenite::accept(listener.accept().unwrap().0).unwrap();
+        drop(listener);
+
+        while sent.recv_timeout(Duration::from_millis(200)).is_ok() {}
+        let received = std::iter::from_fn(|| server.read().ok())
+            .filter(Message::is_text)
+            .count();
+
+        assert!(client.join().unwrap().is_ok());
+        assert_eq!(received, MESSAGES);
     }
 }
