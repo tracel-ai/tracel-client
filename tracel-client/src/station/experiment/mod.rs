@@ -4,16 +4,19 @@ pub mod response;
 pub use request::{
     AddFilesRequest, ArtifactFileSpecRequest, CompleteUploadRequest, CreateArtifactRequest,
     CreateExperimentRequest, ListArtifactsQuery, ListExperimentsQuery, LogUrlsQuery,
-    MetricAggregatedQuery, MetricSummaryQuery,
+    MetricAggregatedQuery, MetricBucketsQuery, MetricPointsQuery, MetricSummaryQuery,
 };
 pub use response::{
     ArtifactCreationResponse, ArtifactDownloadResponse, ArtifactListResponse, ArtifactResponse,
     DeleteExperimentArtifactResponse, ExperimentInputResponse, ExperimentListResponse,
-    ExperimentLogResponse, ExperimentResponse, LoadLogUrlResponse, LoadLogUrlsResponse,
-    MetricEntryResponse, MetricGroupResponse, MetricMetadataResponse, MetricResponse,
-    MetricSummaryGroupResponse, MetricSummaryResponse, MultipartUploadResponse,
+    ExperimentLogResponse, ExperimentResponse, FiniteValuesResponse, LoadLogUrlResponse,
+    LoadLogUrlsResponse, MetricBucketResponse, MetricBucketsResponse, MetricDefinitionResponse,
+    MetricEntryResponse, MetricGroupResponse, MetricMetadataResponse, MetricOverviewResponse,
+    MetricPointResponse, MetricPointsResponse, MetricResponse, MetricSummaryGroupResponse,
+    MetricSummaryResponse, MultipartUploadResponse, ObservationResponse,
     PresignedArtifactFileUploadUrlsResponse, PresignedArtifactFileUrlResponse,
-    PresignedUploadUrlResponse,
+    PresignedUploadUrlResponse, SeriesBucketsResponse, SeriesKeyResponse, SeriesOverviewResponse,
+    SeriesPointsResponse, SeriesStatisticsResponse,
 };
 
 use reqwest::Url;
@@ -98,6 +101,43 @@ impl<'a> ExperimentClient<'a> {
             );
 
         self.transport.get_optional_json(url)
+    }
+
+    /// The definition of each metric and the state of each of its series.
+    pub fn metric_overview(
+        &self,
+        experiment_num: i32,
+    ) -> Result<MetricOverviewResponse, ClientError> {
+        self.transport
+            .get_json(format!("experiments/{experiment_num}/metrics/overview"))
+    }
+
+    /// Every series of a metric as the buckets of a chart.
+    pub fn metric_buckets(
+        &self,
+        experiment_num: i32,
+        query: MetricBucketsQuery,
+    ) -> Result<MetricBucketsResponse, ClientError> {
+        let mut url = self
+            .transport
+            .join(&format!("experiments/{experiment_num}/metrics/buckets"));
+        append_buckets_query(&query, &mut url);
+
+        self.transport.get_json(url)
+    }
+
+    /// The first points of every series of a metric, as they were logged.
+    pub fn metric_points(
+        &self,
+        experiment_num: i32,
+        query: MetricPointsQuery,
+    ) -> Result<MetricPointsResponse, ClientError> {
+        let mut url = self
+            .transport
+            .join(&format!("experiments/{experiment_num}/metrics/points"));
+        append_points_query(&query, &mut url);
+
+        self.transport.get_json(url)
     }
 
     fn format_websocket_url(&self, experiment_num: i32) -> Url {
@@ -213,5 +253,32 @@ impl<'a> ExperimentClient<'a> {
         }
 
         self.transport.get_json(url)
+    }
+}
+
+fn append_step_range(from: Option<u64>, to: Option<u64>, url: &mut Url) {
+    if let Some(from) = from {
+        url.query_pairs_mut().append_pair("from", &from.to_string());
+    }
+    if let Some(to) = to {
+        url.query_pairs_mut().append_pair("to", &to.to_string());
+    }
+}
+
+fn append_buckets_query(query: &MetricBucketsQuery, url: &mut Url) {
+    url.query_pairs_mut().append_pair("metric", &query.metric);
+    append_step_range(query.from, query.to, url);
+    if let Some(buckets) = query.buckets {
+        url.query_pairs_mut()
+            .append_pair("buckets", &buckets.to_string());
+    }
+}
+
+fn append_points_query(query: &MetricPointsQuery, url: &mut Url) {
+    url.query_pairs_mut().append_pair("metric", &query.metric);
+    append_step_range(query.from, query.to, url);
+    if let Some(limit) = query.limit {
+        url.query_pairs_mut()
+            .append_pair("limit", &limit.to_string());
     }
 }

@@ -23,6 +23,30 @@ pub struct MetricSummaryQuery {
     pub metric: String,
 }
 
+/// Which part of a metric's series to read as chart buckets.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct MetricBucketsQuery {
+    pub metric: String,
+    /// First step to read, included.
+    pub from: Option<u64>,
+    /// Last step to read, included.
+    pub to: Option<u64>,
+    /// The most buckets of each series.
+    pub buckets: Option<u32>,
+}
+
+/// Which points of a metric's series to read.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct MetricPointsQuery {
+    pub metric: String,
+    /// First step to read, included.
+    pub from: Option<u64>,
+    /// Last step to read, included.
+    pub to: Option<u64>,
+    /// The most points of each series.
+    pub limit: Option<u32>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum LogLevelRequest {
