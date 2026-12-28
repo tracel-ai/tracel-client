@@ -15,7 +15,7 @@ pub mod console;
 pub mod station;
 
 pub use error::{ApiErrorCode, ClientError};
-pub use metric::MetricGoal;
+pub use metric::{MetricGoal, NonFiniteAsText};
 pub use reqwest::Url;
 pub use user_agent::{InvalidUserAgent, UserAgent};
 pub use websocket::WebSocketClient;
