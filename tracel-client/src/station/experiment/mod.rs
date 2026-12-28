@@ -109,7 +109,7 @@ impl<'a> ExperimentClient<'a> {
         experiment_num: i32,
     ) -> Result<MetricOverviewResponse, ClientError> {
         self.transport
-            .get_json(format!("experiments/{experiment_num}/metrics/overview"))
+            .get_json(format!("experiments/{experiment_num}/metrics"))
     }
 
     /// Every series of a metric as the buckets of a chart.

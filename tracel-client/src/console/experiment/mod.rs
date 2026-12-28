@@ -117,7 +117,7 @@ impl Client {
         exp_num: i32,
     ) -> Result<MetricOverviewResponse, ClientError> {
         self.transport.get_json(format!(
-            "projects/{owner_name}/{project_name}/experiments/{exp_num}/metrics/overview"
+            "projects/{owner_name}/{project_name}/experiments/{exp_num}/metrics"
         ))
     }
 
