@@ -200,19 +200,6 @@ impl ApiTransport {
             .map(|_| ())
     }
 
-    pub fn get_optional_json<R>(&self, path: impl AsRef<str>) -> Result<Option<R>, ClientError>
-    where
-        R: for<'de> serde::Deserialize<'de>,
-    {
-        let response = self.req(reqwest::Method::GET, path, None::<serde_json::Value>)?;
-        if response.status() == reqwest::StatusCode::NO_CONTENT {
-            return Ok(None);
-        }
-
-        let bytes = response.bytes()?;
-        Ok(Some(serde_json::from_slice::<R>(&bytes)?))
-    }
-
     pub fn post_json<T, R>(&self, path: impl AsRef<str>, body: Option<T>) -> Result<R, ClientError>
     where
         T: serde::Serialize,

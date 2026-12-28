@@ -59,44 +59,6 @@ pub struct CreatedByUserResponse {
     pub profile_picture_url: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct MetricEntryResponse {
-    pub epoch: usize,
-    pub iteration: usize,
-    pub value: f64,
-    pub low: f64,
-    pub high: f64,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct MetricGroupResponse {
-    pub name: String,
-    pub entries: Vec<MetricEntryResponse>,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct MetricResponse {
-    pub groups: Vec<MetricGroupResponse>,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct MetricMetadataResponse {
-    pub metric_types: Vec<String>,
-    pub groups: Vec<String>,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct MetricSummaryGroupResponse {
-    pub group: String,
-    pub optimal_value: f64,
-    pub epoch: usize,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct MetricSummaryResponse {
-    pub groups: Vec<MetricSummaryGroupResponse>,
-}
-
 /// What the metrics of an experiment are, and where each of their series stands.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct MetricOverviewResponse {

@@ -13,13 +13,12 @@ use crate::{
     console::experiment::{
         body::CreateExperimentSchema,
         request::{
-            ExperimentLogQueryRequest, ListExperimentsQuery, MetricAggregatedQuery,
-            MetricBucketsQuery, MetricPointsQuery, MetricSummaryQuery,
+            ExperimentLogQueryRequest, ListExperimentsQuery, MetricBucketsQuery, MetricPointsQuery,
         },
         response::{
             ActivityTreeResponse, ExperimentDetailsResponse, ExperimentLogQueryResponse,
-            ExperimentResponse, MetricBucketsResponse, MetricMetadataResponse,
-            MetricOverviewResponse, MetricPointsResponse, MetricResponse, MetricSummaryResponse,
+            ExperimentResponse, MetricBucketsResponse, MetricOverviewResponse,
+            MetricPointsResponse,
         },
     },
     console::{Client, PageResponse, page::append_page},
@@ -63,50 +62,6 @@ impl Client {
         self.transport.get_json(format!(
             "projects/{owner_name}/{project_name}/experiments/latest"
         ))
-    }
-
-    /// Get one metric series, or `None` for HTTP 204, using the v1 API.
-    pub fn get_metrics(
-        &self,
-        owner_name: &str,
-        project_name: &str,
-        exp_num: i32,
-        query: MetricAggregatedQuery,
-    ) -> Result<Option<MetricResponse>, ClientError> {
-        let mut url = self.transport.join(&format!(
-            "projects/{owner_name}/{project_name}/experiments/{exp_num}/metrics"
-        ));
-        append_metric_query(&query, &mut url);
-
-        self.transport.get_optional_json(url)
-    }
-
-    /// Get experiment metric metadata using the v1 API.
-    pub fn get_metric_metadata(
-        &self,
-        owner_name: &str,
-        project_name: &str,
-        exp_num: i32,
-    ) -> Result<MetricMetadataResponse, ClientError> {
-        self.transport.get_json(format!(
-            "projects/{owner_name}/{project_name}/experiments/{exp_num}/metrics/metadata"
-        ))
-    }
-
-    /// Get a metric summary, or `None` for HTTP 204, using the v1 API.
-    pub fn get_metric_summary(
-        &self,
-        owner_name: &str,
-        project_name: &str,
-        exp_num: i32,
-        query: MetricSummaryQuery,
-    ) -> Result<Option<MetricSummaryResponse>, ClientError> {
-        let mut url = self.transport.join(&format!(
-            "projects/{owner_name}/{project_name}/experiments/{exp_num}/metrics/summary"
-        ));
-        url.query_pairs_mut().append_pair("metric", &query.metric);
-
-        self.transport.get_optional_json(url)
     }
 
     /// Get the definition of each metric and the state of each of its series.
@@ -249,16 +204,6 @@ fn append_list_query(query: &ListExperimentsQuery, url: &mut Url) {
     for sort in &query.sort {
         url.query_pairs_mut().append_pair("sort", sort);
     }
-}
-
-fn append_metric_query(query: &MetricAggregatedQuery, url: &mut Url) {
-    url.query_pairs_mut()
-        .append_pair("metric", &query.metric)
-        .append_pair("max_points", &query.max_points.to_string())
-        .append_pair(
-            "downsampling_factor",
-            &query.downsampling_factor.to_string(),
-        );
 }
 
 fn append_step_range(from: Option<u64>, to: Option<u64>, url: &mut Url) {

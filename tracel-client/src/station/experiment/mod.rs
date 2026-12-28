@@ -4,17 +4,15 @@ pub mod response;
 pub use request::{
     AddFilesRequest, ArtifactFileSpecRequest, CompleteUploadRequest, CreateArtifactRequest,
     CreateExperimentRequest, ListArtifactsQuery, ListExperimentsQuery, LogUrlsQuery,
-    MetricAggregatedQuery, MetricBucketsQuery, MetricPointsQuery, MetricSummaryQuery,
+    MetricBucketsQuery, MetricPointsQuery,
 };
 pub use response::{
     ArtifactCreationResponse, ArtifactDownloadResponse, ArtifactListResponse, ArtifactResponse,
     DeleteExperimentArtifactResponse, ExperimentInputResponse, ExperimentListResponse,
     ExperimentLogResponse, ExperimentResponse, FiniteValuesResponse, LoadLogUrlResponse,
     LoadLogUrlsResponse, MetricBucketResponse, MetricBucketsResponse, MetricDefinitionResponse,
-    MetricEntryResponse, MetricGroupResponse, MetricMetadataResponse, MetricOverviewResponse,
-    MetricPointResponse, MetricPointsResponse, MetricResponse, MetricSummaryGroupResponse,
-    MetricSummaryResponse, MultipartUploadResponse, ObservationResponse,
-    PresignedArtifactFileUploadUrlsResponse, PresignedArtifactFileUrlResponse,
+    MetricOverviewResponse, MetricPointResponse, MetricPointsResponse, MultipartUploadResponse,
+    ObservationResponse, PresignedArtifactFileUploadUrlsResponse, PresignedArtifactFileUrlResponse,
     PresignedUploadUrlResponse, SeriesBucketsResponse, SeriesKeyResponse, SeriesOverviewResponse,
     SeriesPointsResponse, SeriesStatisticsResponse,
 };
@@ -61,46 +59,6 @@ impl<'a> ExperimentClient<'a> {
 
     pub fn latest(&self) -> Result<Option<ExperimentResponse>, ClientError> {
         self.transport.get_json("experiments/latest")
-    }
-
-    pub fn metric_metadata(
-        &self,
-        experiment_num: i32,
-    ) -> Result<MetricMetadataResponse, ClientError> {
-        self.transport
-            .get_json(format!("experiments/{experiment_num}/metrics/metadata"))
-    }
-
-    pub fn metric_summary(
-        &self,
-        experiment_num: i32,
-        query: MetricSummaryQuery,
-    ) -> Result<Option<MetricSummaryResponse>, ClientError> {
-        let mut url = self
-            .transport
-            .join(&format!("experiments/{experiment_num}/metrics/summary"));
-        url.query_pairs_mut().append_pair("metric", &query.metric);
-
-        self.transport.get_optional_json(url)
-    }
-
-    pub fn metrics(
-        &self,
-        experiment_num: i32,
-        query: MetricAggregatedQuery,
-    ) -> Result<Option<MetricResponse>, ClientError> {
-        let mut url = self
-            .transport
-            .join(&format!("experiments/{experiment_num}/metrics"));
-        url.query_pairs_mut()
-            .append_pair("metric", &query.metric)
-            .append_pair("max_points", &query.max_points.to_string())
-            .append_pair(
-                "downsampling_factor",
-                &query.downsampling_factor.to_string(),
-            );
-
-        self.transport.get_optional_json(url)
     }
 
     /// The definition of each metric and the state of each of its series.
