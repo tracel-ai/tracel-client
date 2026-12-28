@@ -17,18 +17,6 @@ pub struct ListExperimentsQuery {
     pub per_page: Option<u32>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct MetricSummaryQuery {
-    pub metric: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct MetricAggregatedQuery {
-    pub metric: String,
-    pub max_points: i64,
-    pub downsampling_factor: i64,
-}
-
 /// Which part of a metric's series to read as chart buckets.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct MetricBucketsQuery {

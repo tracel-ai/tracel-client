@@ -71,12 +71,6 @@ pub enum ExperimentCompletion {
     Fail { reason: String },
 }
 
-#[derive(Debug, Serialize)]
-pub struct MetricLog {
-    pub name: String,
-    pub value: f64,
-}
-
 /// What a metric is, whatever the labels and activity of its values. A later definition of the
 /// same name replaces the whole of the earlier one.
 #[derive(Debug, Serialize)]
@@ -142,36 +136,6 @@ pub struct LogEntry {
 #[derive(Debug, Serialize)]
 #[serde(tag = "type", content = "data", rename_all = "snake_case")]
 pub enum ExperimentMessage {
-    MetricsLog {
-        epoch: usize,
-        split: String,
-        iteration: usize,
-        items: Vec<MetricLog>,
-        /// Id of the activity this sample was recorded under, if any.
-        #[serde(default)]
-        activity: Option<u64>,
-    },
-    MetricDefinitionLog {
-        name: String,
-        description: Option<String>,
-        unit: Option<String>,
-        higher_is_better: bool,
-    },
-    EpochSummaryLog {
-        epoch: usize,
-        split: String,
-        best_metric_values: Vec<MetricLog>,
-        /// Id of the activity this summary was recorded under, if any.
-        #[serde(default)]
-        activity: Option<u64>,
-    },
-    /// Scalar metric summary with no epoch axis.
-    SummaryLog {
-        items: Vec<MetricLog>,
-        /// Id of the activity this summary was recorded under, if any.
-        #[serde(default)]
-        activity: Option<u64>,
-    },
     MetricDefinitions {
         definitions: Vec<MetricDefinition>,
     },

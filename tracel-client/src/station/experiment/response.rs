@@ -34,44 +34,6 @@ pub struct ExperimentListResponse {
     pub total: u64,
 }
 
-#[derive(Debug, Clone, Deserialize)]
-pub struct MetricMetadataResponse {
-    pub metric_types: Vec<String>,
-    pub groups: Vec<String>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct MetricSummaryGroupResponse {
-    pub group: String,
-    pub optimal_value: f64,
-    pub epoch: usize,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct MetricSummaryResponse {
-    pub groups: Vec<MetricSummaryGroupResponse>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct MetricEntryResponse {
-    pub epoch: usize,
-    pub iteration: usize,
-    pub value: f64,
-    pub low: f64,
-    pub high: f64,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct MetricGroupResponse {
-    pub name: String,
-    pub entries: Vec<MetricEntryResponse>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct MetricResponse {
-    pub groups: Vec<MetricGroupResponse>,
-}
-
 /// What the metrics of an experiment are, and where each of their series stands.
 #[derive(Debug, Clone, Deserialize)]
 pub struct MetricOverviewResponse {
